@@ -6,7 +6,8 @@ import FondoBarberia from './FondoBarberia';
 import { useTema, cambiarTema } from '../hooks/useTema';
 import EstadoBarberia from './EstadoBarberia';
 import { useDiasLibres } from '../hooks/useDiasLibres';
-import { MINUTOS_PARA_CONFIRMAR, NOMBRE_BARBERO } from '../data/negocio';
+import { MINUTOS_PARA_CONFIRMAR, NOMBRE_BARBERO, esNavidad } from '../data/negocio';
+import { Nieve, SaludoNavidad } from './Navidad';
 import { VERSION, FECHA_VERSION, CREDITOS, enlaceCreditos } from '../data/version';
 import {
   SERVICIOS, CATEGORIAS, formatearPrecio, formatearDuracion, type Servicio,
@@ -70,6 +71,7 @@ const NumeroPaso = ({ n, activo }: { n: number; activo: boolean }) => (
 export default function BookingBarber() {
   const hoy = fechaLocal();
   const tema = useTema();
+  const navidad = esNavidad();
   const [servicio, setServicio] = useState<Servicio | null>(null);
   const [date, setDate] = useState(FECHA_UNICA || hoy);
   const [ocupadas, setOcupadas] = useState<Bloque[]>([]);
@@ -275,8 +277,9 @@ export default function BookingBarber() {
   };
 
   return (
-    <div className="tema-publico min-h-dvh relative flex flex-col items-center py-8 px-4 font-sans text-gray-200">
+    <div className={`tema-publico ${navidad ? 'navidad' : ''} min-h-dvh relative flex flex-col items-center py-8 px-4 font-sans text-gray-200`}>
       <FondoBarberia />
+      {navidad && <Nieve />}
 
       {/* Botón de modo oscuro / claro */}
       <button type="button" onClick={(e) => cambiarTema({ x: e.clientX, y: e.clientY })}
@@ -289,9 +292,10 @@ export default function BookingBarber() {
         <header className="entrar max-w-md w-full mb-8 text-center flex flex-col items-center">
           <div className="relative mb-8 mt-2">
             <div className="absolute inset-0 -m-6 rounded-full bg-red-600/25 blur-3xl" aria-hidden="true" />
-            <Logo3D />
+            <Logo3D navidad={navidad} />
           </div>
           <div className="franja-barbero w-24 mb-4" aria-hidden="true" />
+          {navidad && <SaludoNavidad />}
           <p className="text-zinc-300 uppercase text-xs tracking-[0.35em] font-semibold mb-4">Reserva tu estilo</p>
           {!MODO_EMERGENCIA && <EstadoBarberia />}
         </header>

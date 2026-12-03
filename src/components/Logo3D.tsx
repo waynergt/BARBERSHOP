@@ -6,7 +6,7 @@ import logoImg from '../assets/logo.png';
 const CANTO = [2, 4, 6, 8, 10, 12];   // capas del grosor del medallón (px hacia atrás)
 const RELIEVE = [2, 4, 6];           // capas del relieve del logo (px hacia adelante)
 
-export default function Logo3D() {
+export default function Logo3D({ navidad = false }: { navidad?: boolean }) {
   const [girando, setGirando] = useState(false);
   return (
     <div className={`logo-3d ${girando ? 'girando' : ''}`} onClick={() => setGirando(true)}
@@ -20,6 +20,9 @@ export default function Logo3D() {
         ))}
         <img src={logoImg} alt="" width={160} height={148} fetchPriority="high" className="logo-3d__img logo-3d__frente" />
         <span className="logo-3d__brillo" />
+        {navidad && (
+          <svg viewBox="0 0 24 24" className="logo-3d__estrella"><path className="destello" style={{ transformOrigin: 'center', transformBox: 'fill-box' }} fill="currentColor" d="M12 2l1.9 6.6L20 10l-6.1 1.9L12 18l-1.9-6.1L4 10l6.1-1.4z" /></svg>
+        )}
       </div>
     </div>
   );

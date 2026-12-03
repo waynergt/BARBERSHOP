@@ -463,3 +463,86 @@ html[data-tema="claro"] .logo-3d__sombra { background: radial-gradient(closest-s
 /* Vidrio más sólido para ventanas encima de todo (se lee mejor) */
 .vidrio-solido { --vidrio-tinte: rgb(24 24 30 / 0.72); }
 html[data-tema="claro"] .vidrio-solido { --vidrio-tinte: rgb(255 255 255 / 0.78); }
+
+/* =====================================================================
+   TEMPORADA NAVIDEÑA (minimalista): nieve suave, dorado y bastón de caramelo.
+   Se activa con la clase .navidad en la página (fechas en src/data/negocio.ts).
+   ===================================================================== */
+.nieve {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  overflow: hidden;
+  pointer-events: none;
+  mask-image: linear-gradient(to bottom, black 55%, transparent);
+}
+.copo {
+  position: absolute;
+  top: -12px;
+  border-radius: 50%;
+  opacity: var(--op, 0.6);
+  background: radial-gradient(circle, #fff 30%, rgb(255 255 255 / 0.3) 70%, transparent);
+  box-shadow: 0 0 6px rgb(255 255 255 / 0.5);
+  animation-name: copo-cae, copo-mece;
+  animation-timing-function: linear, ease-in-out;
+  animation-iteration-count: infinite, infinite;
+  animation-direction: normal, alternate;
+}
+html[data-tema="claro"] .copo {
+  background: radial-gradient(circle, rgb(201 162 39 / 0.9) 30%, rgb(201 162 39 / 0.25) 70%, transparent);
+  box-shadow: 0 0 6px rgb(201 162 39 / 0.35);
+}
+@keyframes copo-cae { to { translate: 0 105vh; } }
+@keyframes copo-mece { from { transform: translateX(calc(var(--vaiven) * -1)); } to { transform: translateX(var(--vaiven)); } }
+@media (prefers-reduced-motion: reduce) { .nieve { display: none; } }
+
+/* Dorado */
+.text-dorado { color: #d9b24c; }
+html[data-tema="claro"] .text-dorado { color: #a67c12; }
+.texto-dorado {
+  background: linear-gradient(90deg, #c9a227, #f6e27a 45%, #d4a93a 70%, #f3d98b);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+html[data-tema="claro"] .texto-dorado { background-image: linear-gradient(90deg, #8a6508, #b8860b 45%, #7a5a06 70%, #a67c12); }
+.destello {
+  @media (prefers-reduced-motion: no-preference) {
+    animation: destello 2.4s ease-in-out infinite;
+  }
+}
+@keyframes destello {
+  0%, 100% { opacity: 0.55; scale: 0.8; rotate: 0deg; }
+  50%      { opacity: 1; scale: 1.15; rotate: 45deg; }
+}
+
+/* Bastón de caramelo en lugar del poste de barbero */
+.navidad .franja-barbero {
+  background: repeating-linear-gradient(-45deg, #dc2626 0 8px, #fafafa 8px 16px, #d4a93a 16px 20px, #fafafa 20px 28px);
+  box-shadow: 0 0 18px rgb(212 169 58 / 0.45);
+}
+/* Aro dorado en el logo y estrella que brilla arriba */
+.navidad .logo-3d__cara {
+  box-shadow:
+    inset 0 0 0 3px rgb(246 226 122 / 0.55),
+    inset 0 0 0 6px rgb(0 0 0 / 0.55),
+    inset 0 0 0 7px rgb(212 169 58 / 0.7),
+    inset 0 -12px 30px rgb(0 0 0 / 0.6),
+    inset 0 10px 25px rgb(255 255 255 / 0.08);
+}
+.navidad .logo-3d__canto { background: linear-gradient(160deg, #b8902f, #4a3510 45%, #8a6a1e 70%, #2a1d05); }
+.logo-3d__estrella {
+  position: absolute;
+  top: 2%;
+  right: 6%;
+  width: 22%;
+  height: 22%;
+  color: #f6e27a;
+  transform: translateZ(14px);
+  filter: drop-shadow(0 0 6px rgb(246 226 122 / 0.9));
+  pointer-events: none;
+}
+/* Reflejo dorado en el borde del vidrio */
+.navidad .vidrio-liquido::before {
+  background: linear-gradient(135deg, rgb(246 226 122 / 0.7), transparent 32%, transparent 68%, rgb(212 169 58 / 0.35));
+}
