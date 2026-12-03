@@ -500,7 +500,7 @@ export default function BookingBarber() {
         {/* CRÉDITOS Y VERSIÓN */}
         <footer className="entrar mb-8 text-center text-[11px] text-zinc-600 leading-relaxed" style={{ '--i': 6 } as React.CSSProperties}>
           <p>
-            Página hecha por{' '}
+            Desarrollado por{' '}
             <a href={enlaceCreditos('página de reservas')} target="_blank" rel="noopener noreferrer"
               className="inline-flex items-center gap-1 font-bold text-zinc-400 hover:text-emerald-400 transition-colors">
               {CREDITOS.nombre}
