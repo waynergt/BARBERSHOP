@@ -48,11 +48,11 @@ export default function NumerosBloqueados({ numeros, onCambio }: { numeros: Nume
 
       <form onSubmit={agregar} className="grid grid-cols-[1fr_auto] gap-2 mb-5">
         <input type="tel" inputMode="numeric" placeholder="Número (8 dígitos)" value={telefono} onChange={e => setTelefono(e.target.value)}
-          className="bg-zinc-950/60 border border-white/10 text-white rounded-xl px-3 py-2.5 text-sm outline-none focus:border-red-600 placeholder:text-zinc-600" />
+          className="vidrio-suave text-white rounded-xl px-3 py-2.5 text-sm outline-none focus:border-red-600 placeholder:text-zinc-600" />
         <button type="submit" disabled={guardando}
           className="px-4 rounded-xl font-bold text-sm bg-red-700 text-white hover:bg-red-600 transition-colors disabled:opacity-60">Bloquear</button>
         <input type="text" maxLength={80} placeholder="Nota para ti (opcional): reservas falsas..." value={motivo} onChange={e => setMotivo(e.target.value)}
-          className="col-span-2 bg-zinc-950/60 border border-white/10 text-white rounded-xl px-3 py-2.5 text-sm outline-none focus:border-red-600 placeholder:text-zinc-600" />
+          className="col-span-2 vidrio-suave text-white rounded-xl px-3 py-2.5 text-sm outline-none focus:border-red-600 placeholder:text-zinc-600" />
       </form>
 
       {!numeros ? (
@@ -62,7 +62,7 @@ export default function NumerosBloqueados({ numeros, onCambio }: { numeros: Nume
       ) : (
         <ul className="space-y-2">
           {numeros.map(n => (
-            <li key={n.telefono} className="flex items-center gap-3 p-3 rounded-2xl bg-zinc-950/50 border border-white/5">
+            <li key={n.telefono} className="flex items-center gap-3 p-3 rounded-2xl vidrio-suave">
               <span className="flex-1 min-w-0">
                 <span className="block text-sm font-bold text-white tabular-nums">{formatoTel(n.telefono)}{n.nombre && <span className="text-zinc-400 font-normal"> · {n.nombre}</span>}</span>
                 <span className="block text-[11px] text-zinc-500 truncate">

@@ -56,16 +56,15 @@
   box-shadow: 0 0 18px rgb(220 38 38 / 0.45);
 }
 
-@layer components {
-/* Tarjetas tipo "vidrio" con borde iluminado arriba */
-.tarjeta-vidrio {
-  background: linear-gradient(180deg, rgb(39 39 42 / 0.72), rgb(24 24 27 / 0.82));
-  border: 1px solid rgb(255 255 255 / 0.06);
-  box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.06),
-    0 25px 50px -12px rgb(0 0 0 / 0.7);
-  backdrop-filter: blur(14px);
-}
+/* Las tarjetas del panel (.tarjeta-vidrio) usan el mismo vidrio líquido: ver más abajo */
+:root {
+  --vidrio-tinte: rgb(20 20 26 / 0.38);
+  --vidrio-brillo: linear-gradient(150deg, rgb(255 255 255 / 0.11), rgb(255 255 255 / 0.02) 42%, rgb(255 255 255 / 0.06));
+  --vidrio-borde: rgb(255 255 255 / 0.12);
+  --vidrio-luz: rgb(255 255 255 / 0.42);
+  --vidrio-sombra: 0 30px 60px -22px rgb(0 0 0 / 0.8);
+  --vidrio-suave: linear-gradient(150deg, rgb(255 255 255 / 0.07), rgb(255 255 255 / 0.015));
+  --vidrio-suave-borde: rgb(255 255 255 / 0.09);
 }
 
 /* =====================================================================
@@ -204,6 +203,8 @@ html[data-tema="claro"] .tema-publico .tema-fijo {
   --vidrio-borde: rgb(255 255 255 / 0.12);
   --vidrio-luz: rgb(255 255 255 / 0.42);
   --vidrio-sombra: 0 30px 60px -22px rgb(0 0 0 / 0.8);
+  --vidrio-suave: linear-gradient(150deg, rgb(255 255 255 / 0.07), rgb(255 255 255 / 0.015));
+  --vidrio-suave-borde: rgb(255 255 255 / 0.09);
   color-scheme: dark;
 }
 
@@ -242,6 +243,8 @@ html[data-tema="claro"] .tema-publico {
   --vidrio-borde: rgb(255 255 255 / 0.9);
   --vidrio-luz: rgb(255 255 255 / 1);
   --vidrio-sombra: 0 28px 55px -24px rgb(90 30 30 / 0.35);
+  --vidrio-suave: linear-gradient(150deg, rgb(255 255 255 / 0.85), rgb(255 255 255 / 0.45));
+  --vidrio-suave-borde: rgb(255 255 255 / 0.95);
   color-scheme: light;
 }
 
@@ -288,7 +291,8 @@ html[data-tema="claro"] .mancha { opacity: 0.4; }
    con borde de luz (reflejo) arriba-izquierda y abajo-derecha.
    ===================================================================== */
 @layer components {
-  .vidrio-liquido {
+  .vidrio-liquido,
+  .tarjeta-vidrio {
     position: relative;
     isolation: isolate;
     background: var(--vidrio-brillo), var(--vidrio-tinte);
@@ -300,7 +304,8 @@ html[data-tema="claro"] .mancha { opacity: 0.4; }
     -webkit-backdrop-filter: blur(22px) saturate(175%);
     backdrop-filter: blur(22px) saturate(175%);
   }
-  .vidrio-liquido::before {
+  .vidrio-liquido::before,
+  .tarjeta-vidrio::before {
     content: "";
     position: absolute;
     inset: -1px;
@@ -312,6 +317,13 @@ html[data-tema="claro"] .mancha { opacity: 0.4; }
     -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
     -webkit-mask-composite: xor;
     mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  }
+  /* Vidrio interno (botones de hora, recuadros, campos) dentro de una tarjeta de vidrio:
+     sin difuminado propio (ya lo hace la tarjeta), solo brillo y borde de luz */
+  .vidrio-suave {
+    background: var(--vidrio-suave);
+    border: 1px solid var(--vidrio-suave-borde);
+    box-shadow: inset 0 1px 0 var(--vidrio-suave-borde), 0 6px 18px -12px rgb(0 0 0 / 0.5);
   }
   /* Versión pequeña (botones, píldoras) */
   .vidrio-pildora {

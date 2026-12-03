@@ -7,6 +7,7 @@ import { obtenerBloqueados, bloquearNumero, type NumeroBloqueado } from '../serv
 import { leerCachePanel, guardarCachePanel, agendaRevisadaHoy, marcarAgendaRevisada } from '../services/cachePanel';
 import NumerosBloqueados from './admin/NumerosBloqueados';
 import NuevaCita from './admin/NuevaCita';
+import FondoBarberia from './FondoBarberia';
 import DiasLibres from './admin/DiasLibres';
 import Resumen from './admin/Resumen';
 import InstalarApp from './admin/InstalarApp';
@@ -396,7 +397,7 @@ export default function AdminDashboard({ onLogout }: { onLogout?: () => void }) 
             : cancelada ? 'bg-zinc-950/30 border-white/5 opacity-55'
             : ahoraEnSilla ? 'bg-red-950/40 border-red-500/50 shadow-[0_0_30px_-10px_rgb(220_38_38/0.6)]'
               : yaPaso ? `bg-zinc-950/40 border-white/5 ${cita.asistio === undefined ? '' : 'opacity-70'}`
-                : 'bg-zinc-950/50 border-white/5 hover:border-white/15'}`}>
+                : 'vidrio-suave hover:border-white/20'}`}>
         {/* Hora */}
         <div className={`w-[4.5rem] flex-shrink-0 rounded-xl flex flex-col items-center justify-center py-2 border
           ${cancelada ? 'border-zinc-800 text-zinc-500' : ahoraEnSilla ? 'border-red-500/40 bg-red-600/20 text-white' : 'border-white/5 bg-zinc-900/70 text-red-400'}`}>
@@ -498,7 +499,7 @@ export default function AdminDashboard({ onLogout }: { onLogout?: () => void }) 
             </span>
           </span>
           <span className="flex items-center gap-2 flex-shrink-0">
-            <span className="text-[11px] text-zinc-400 bg-zinc-950/60 border border-white/5 px-2.5 py-1 rounded-full">
+            <span className="text-[11px] text-zinc-400 vidrio-suave px-2.5 py-1 rounded-full">
               {activas.length} {activas.length === 1 ? 'cita' : 'citas'}{total > 0 && <span className="text-zinc-200 font-bold"> · Q{total}</span>}
             </span>
             <IconoChevron className={`w-5 h-5 text-zinc-500 transition-transform duration-300 ${abierto ? '' : '-rotate-90'}`} />
@@ -516,19 +517,19 @@ export default function AdminDashboard({ onLogout }: { onLogout?: () => void }) 
   // ---------------------------------------------------------------------
   return (
     <div className="min-h-dvh relative font-sans text-gray-200">
-      <div className="fondo-barberia" aria-hidden="true" />
+      <FondoBarberia />
 
       {/* ============ Modal de cancelación ============ */}
       {citaParaCancelar && (
-        <div className="aparecer fixed inset-0 bg-black/70 backdrop-blur-md flex items-end sm:items-center justify-center z-50 p-4" onClick={() => !cancelando && setCitaParaCancelar(null)}>
-          <div className="subir-hoja bg-zinc-900/95 border border-white/10 p-6 rounded-3xl shadow-2xl max-w-sm w-full" onClick={e => e.stopPropagation()}>
+        <div className="aparecer fixed inset-0 bg-black/55 backdrop-blur-md flex items-end sm:items-center justify-center z-50 p-4" onClick={() => !cancelando && setCitaParaCancelar(null)}>
+          <div className="subir-hoja vidrio-liquido vidrio-solido p-6 rounded-[2rem] max-w-sm w-full" onClick={e => e.stopPropagation()}>
             <h3 className="text-xl font-bold text-white mb-1">{esBloqueo(citaParaCancelar) ? 'Quitar bloqueo' : citaParaCancelar.estado === 'pendiente' ? 'Rechazar reserva' : 'Cancelar cita'}</h3>
             <p className="text-zinc-400 text-sm mb-4">
               <span className="text-white font-bold">{citaParaCancelar.clienteNombre}</span> · {tituloFecha(citaParaCancelar.fecha)} · {horaBonita(citaParaCancelar)}
             </p>
-            {!esBloqueo(citaParaCancelar) && <textarea value={motivoCancelacion} onChange={(e) => setMotivoCancelacion(e.target.value)} placeholder="Motivo (opcional)..." className="w-full bg-zinc-950 border border-zinc-700 rounded-xl p-3 text-sm text-white focus:border-red-600 outline-none resize-none h-24 mb-2 placeholder:text-zinc-600" autoFocus />}
+            {!esBloqueo(citaParaCancelar) && <textarea value={motivoCancelacion} onChange={(e) => setMotivoCancelacion(e.target.value)} placeholder="Motivo (opcional)..." className="vidrio-suave w-full rounded-2xl p-3 text-sm text-white focus:border-red-600 outline-none resize-none h-24 mb-2 placeholder:text-zinc-500" autoFocus />}
             {!esBloqueo(citaParaCancelar) && citaParaCancelar.telefono && !bloqueados.has(citaParaCancelar.telefono) && (
-              <label className="flex items-start gap-2.5 text-sm text-zinc-200 mb-3 p-3 rounded-xl bg-zinc-950/60 border border-white/5 cursor-pointer">
+              <label className="flex items-start gap-2.5 text-sm text-zinc-200 mb-3 p-3 rounded-2xl vidrio-suave cursor-pointer">
                 <input type="checkbox" checked={bloquearTambien} onChange={e => setBloquearTambien(e.target.checked)} className="mt-0.5 w-4 h-4 accent-red-600 flex-shrink-0" />
                 <span>Bloquear este número
                   <span className="block text-[11px] text-zinc-500">{citaParaCancelar.telefono.replace(/(\d{4})(\d{4})/, '$1-$2')} ya no podrá reservar en la web. Se quita en Ajustes.</span>
@@ -537,7 +538,7 @@ export default function AdminDashboard({ onLogout }: { onLogout?: () => void }) 
             )}
             <p className="text-[11px] text-zinc-500 mb-5">La hora queda libre en la web al instante.{!esBloqueo(citaParaCancelar) && citaParaCancelar.telefono && citaParaCancelar.estado !== 'pendiente' && !bloquearTambien && ' Después podrás avisarle por WhatsApp.'}</p>
             <div className="flex gap-3 justify-end">
-              <button onClick={() => setCitaParaCancelar(null)} disabled={cancelando} className="px-4 py-2.5 rounded-xl text-sm font-medium text-zinc-400 hover:bg-zinc-800 transition-colors">Volver</button>
+              <button onClick={() => setCitaParaCancelar(null)} disabled={cancelando} className="vidrio-suave px-4 py-2.5 rounded-xl text-sm font-bold text-zinc-300 hover:text-white transition-colors">Volver</button>
               <button onClick={confirmarCancelacion} disabled={cancelando} className="px-4 py-2.5 rounded-xl text-sm font-bold bg-red-700 text-white hover:bg-red-600 shadow-lg shadow-red-900/20 transition-all active:scale-95 disabled:opacity-60 disabled:cursor-wait">{cancelando ? 'Guardando...' : esBloqueo(citaParaCancelar) ? 'Sí, quitar' : citaParaCancelar.estado === 'pendiente' ? 'Sí, rechazar' : 'Sí, cancelar'}</button>
             </div>
           </div>
@@ -557,12 +558,12 @@ export default function AdminDashboard({ onLogout }: { onLogout?: () => void }) 
           </div>
           <div className="flex items-center gap-2 flex-shrink-0">
             <button onClick={() => traerNuevas()} disabled={loading} aria-label="Actualizar" title="Actualizar"
-              className="w-10 h-10 rounded-full flex items-center justify-center bg-zinc-900/70 border border-white/10 text-zinc-300 hover:text-white hover:bg-zinc-800 transition-colors disabled:opacity-50">
+              className="vidrio-pildora w-10 h-10 rounded-full flex items-center justify-center text-zinc-300 hover:text-white active:scale-90 transition disabled:opacity-50">
               <IconoRecargar className={`w-4 h-4 ${loading ? 'motion-safe:animate-spin' : ''}`} />
             </button>
             {onLogout && (
               <button onClick={onLogout} aria-label="Cerrar sesión" title="Cerrar sesión"
-                className="w-10 h-10 rounded-full flex items-center justify-center bg-zinc-900/70 border border-white/10 text-zinc-300 hover:text-red-400 hover:bg-red-950/50 transition-colors">
+                className="vidrio-pildora w-10 h-10 rounded-full flex items-center justify-center text-zinc-300 hover:text-red-400 active:scale-90 transition">
                 <IconoSalir />
               </button>
             )}
@@ -579,10 +580,10 @@ export default function AdminDashboard({ onLogout }: { onLogout?: () => void }) 
         ) : (
           <>
             {/* ============ Pestañas ============ */}
-            <nav className="grid grid-cols-3 gap-1 p-1 mb-5 rounded-2xl bg-zinc-900/70 backdrop-blur border border-white/10" role="tablist">
+            <nav className="vidrio-pildora grid grid-cols-3 gap-1 p-1 mb-5 rounded-full" role="tablist">
               {([['agenda', 'Agenda'], ['resumen', 'Resumen'], ['ajustes', 'Ajustes']] as const).map(([id, txt]) => (
                 <button key={id} role="tab" aria-selected={pestana === id} onClick={() => setPestana(id)}
-                  className={`py-2.5 rounded-xl text-sm font-bold transition-colors ${pestana === id ? 'bg-red-700 text-white shadow-lg shadow-red-900/30' : 'text-zinc-400 hover:text-white'}`}>
+                  className={`py-2.5 rounded-full text-sm font-bold transition-colors ${pestana === id ? 'bg-gradient-to-b from-red-600 to-red-700 text-white shadow-lg shadow-red-900/40 shadow-[inset_0_1px_0_rgb(255_255_255/0.25)]' : 'text-zinc-400 hover:text-white'}`}>
                   {txt}
                 </button>
               ))}
@@ -704,7 +705,7 @@ export default function AdminDashboard({ onLogout }: { onLogout?: () => void }) 
               <IconoBuscar className="w-[18px] h-[18px] text-zinc-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input type="search" value={busqueda} onChange={(e) => setBusqueda(e.target.value)}
                 placeholder="Buscar cliente por nombre o celular..."
-                className="w-full bg-zinc-900/70 backdrop-blur border border-white/10 text-white text-sm rounded-2xl pl-11 pr-4 py-3.5 focus:border-red-600 focus:ring-1 focus:ring-red-600 outline-none transition-all placeholder:text-zinc-500" />
+                className="w-full vidrio-pildora text-white text-sm rounded-2xl pl-11 pr-4 py-3.5 focus:border-red-600 focus:ring-1 focus:ring-red-600 outline-none transition-all placeholder:text-zinc-500" />
             </div>
             <p className="mb-6 text-[11px] text-zinc-500 text-right">
               {historialCompleto ? 'Mostrando todo el historial' : <>Últimos {DIAS_HISTORIAL} días en adelante · escribe el número completo para ver todo su historial ·{' '}

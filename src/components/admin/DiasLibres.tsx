@@ -73,14 +73,14 @@ export default function DiasLibres({ citas, onCambio }: { citas: Cita[]; onCambi
       <form onSubmit={agregar} className="grid grid-cols-2 gap-2 mb-5">
         <label className="text-[11px] text-zinc-400">Desde
           <input type="date" required min={hoy} value={desde} onChange={e => setDesde(e.target.value)}
-            className="mt-1 w-full bg-zinc-950/60 border border-white/10 text-white rounded-xl px-3 py-2.5 text-sm outline-none focus:border-red-600 [color-scheme:dark]" />
+            className="mt-1 w-full vidrio-suave text-white rounded-xl px-3 py-2.5 text-sm outline-none focus:border-red-600 [color-scheme:dark]" />
         </label>
         <label className="text-[11px] text-zinc-400">Hasta (opcional)
           <input type="date" min={desde || hoy} value={hasta} onChange={e => setHasta(e.target.value)}
-            className="mt-1 w-full bg-zinc-950/60 border border-white/10 text-white rounded-xl px-3 py-2.5 text-sm outline-none focus:border-red-600 [color-scheme:dark]" />
+            className="mt-1 w-full vidrio-suave text-white rounded-xl px-3 py-2.5 text-sm outline-none focus:border-red-600 [color-scheme:dark]" />
         </label>
         <input type="text" maxLength={60} placeholder="Motivo que verán los clientes (opcional): Vacaciones, Feriado..." value={motivo} onChange={e => setMotivo(e.target.value)}
-          className="col-span-2 bg-zinc-950/60 border border-white/10 text-white rounded-xl px-3 py-2.5 text-sm outline-none focus:border-red-600 placeholder:text-zinc-600" />
+          className="col-span-2 vidrio-suave text-white rounded-xl px-3 py-2.5 text-sm outline-none focus:border-red-600 placeholder:text-zinc-600" />
         <button type="submit" disabled={guardando || !dias}
           className="col-span-2 py-3 rounded-xl font-bold text-sm bg-red-700 text-white hover:bg-red-600 transition-colors disabled:opacity-60">
           {guardando ? 'Guardando...' : 'Bloquear'}
@@ -97,7 +97,7 @@ export default function DiasLibres({ citas, onCambio }: { citas: Cita[]; onCambi
             const fijo = FECHAS_BLOQUEADAS.includes(f);
             const n = citasActivasEn(f);
             return (
-              <li key={f} className="flex items-center gap-3 p-3 rounded-2xl bg-zinc-950/50 border border-white/5">
+              <li key={f} className="flex items-center gap-3 p-3 rounded-2xl vidrio-suave">
                 <span className="flex-1 min-w-0">
                   <span className="block text-sm font-bold text-white">{formatearFechaLarga(f)}</span>
                   <span className="block text-[11px] text-zinc-500">

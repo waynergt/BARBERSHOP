@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { crearCita, obtenerBloquesOcupados } from '../services/citas';
 import { toast } from 'sonner';
 import Logo3D from './Logo3D';
+import FondoBarberia from './FondoBarberia';
 import { useTema, cambiarTema } from '../hooks/useTema';
 import EstadoBarberia from './EstadoBarberia';
 import { useDiasLibres } from '../hooks/useDiasLibres';
@@ -260,7 +261,7 @@ export default function BookingBarber() {
     const activo = servicio?.id === s.id;
     return (
       <button key={s.id} type="button" onClick={() => elegirServicio(s)} style={{ '--i': i } as React.CSSProperties}
-        className={`entrar w-full flex items-center gap-3 p-3 rounded-2xl border text-left transition-all active:scale-[0.98] touch-manipulation ${activo ? 'border-red-500 ring-2 ring-red-600/60 bg-zinc-900/70' : 'border-white/10 bg-zinc-950/25 hover:border-red-500/40 hover:bg-zinc-900/50'}`}>
+        className={`entrar w-full flex items-center gap-3 p-3 rounded-2xl border text-left transition-all active:scale-[0.98] touch-manipulation ${activo ? 'border-red-500 ring-2 ring-red-600/60 bg-zinc-900/70' : 'vidrio-suave hover:border-red-500/40'}`}>
         <span className={`w-11 h-11 rounded-xl flex items-center justify-center flex-shrink-0 ${activo ? 'tema-fijo bg-red-600 text-white' : 'vidrio-pildora text-zinc-300'}`}>
           {activo ? <IconoCheck className="w-5 h-5" /> : <IconoServicio tipo={s.icono} className="w-6 h-6" />}
         </span>
@@ -275,9 +276,7 @@ export default function BookingBarber() {
 
   return (
     <div className="tema-publico min-h-dvh relative flex flex-col items-center py-8 px-4 font-sans text-gray-200">
-      <div className="fondo-barberia" aria-hidden="true">
-        <span className="mancha mancha-1" /><span className="mancha mancha-2" /><span className="mancha mancha-3" />
-      </div>
+      <FondoBarberia />
 
       {/* Botón de modo oscuro / claro */}
       <button type="button" onClick={(e) => cambiarTema({ x: e.clientX, y: e.clientY })}
@@ -318,7 +317,7 @@ export default function BookingBarber() {
               </div>
 
               {servicio ? (
-                <div className="entrar-zoom flex items-center gap-3 p-2 pr-3 rounded-2xl bg-zinc-950/35 border border-red-500/25">
+                <div className="entrar-zoom vidrio-suave flex items-center gap-3 p-2 pr-3 rounded-2xl ring-1 ring-red-500/25">
                   {servicio.fotos[0] ? (
                     <img src={servicio.fotos[0]} alt="" className="w-14 h-14 rounded-xl object-cover flex-shrink-0" />
                   ) : (
@@ -378,10 +377,10 @@ export default function BookingBarber() {
                     const [, mes, dia] = d.split('-');
                     return (
                       <button key={d + i} type="button" disabled={bloqueado} onClick={() => { setDate(d); setHoraSel(null); }}
-                        className={`snap-start flex-shrink-0 w-[4.25rem] py-2.5 rounded-xl border text-center transition-all touch-manipulation
+                        className={`snap-start flex-shrink-0 w-[4.25rem] py-2.5 rounded-2xl border text-center transition-all touch-manipulation
                           ${activo ? 'tema-fijo bg-red-600 border-red-500 text-white shadow-lg shadow-red-600/30'
                             : bloqueado ? 'bg-zinc-950/30 border-zinc-900 text-zinc-700 cursor-not-allowed line-through'
-                              : 'bg-zinc-950/30 border-white/10 text-zinc-300 hover:border-zinc-600'}`}>
+                              : 'vidrio-suave text-zinc-300 hover:border-red-500/40'}`}>
                         <span className={`block text-[10px] font-bold uppercase ${activo ? 'text-red-100' : 'text-zinc-500'}`}>{etiqueta}</span>
                         <span className="block text-lg font-black leading-tight">{Number(dia)}</span>
                         <span className={`block text-[10px] ${activo ? 'text-red-100' : 'text-zinc-500'}`}>{MESES_CORTOS[Number(mes) - 1]}</span>
@@ -395,14 +394,14 @@ export default function BookingBarber() {
                     ¿Otra fecha?
                     <input type="date" value={date} min={hoy}
                       onChange={(e) => { if (e.target.value) { setDate(e.target.value); setHoraSel(null); } }}
-                      className="bg-zinc-950/50 border border-zinc-800 text-zinc-300 rounded-lg px-2 py-1 text-xs outline-none focus:border-red-700/80 " />
+                      className="vidrio-suave text-zinc-300 rounded-lg px-2 py-1 text-xs outline-none focus:border-red-700/80" />
                   </label>
                 )}
 
                 <p className="text-sm text-zinc-300 font-semibold mb-3">{formatearFechaLarga(date)}</p>
 
                 {isDiaBloqueado ? (
-                  <div className="entrar-zoom p-6 rounded-xl bg-zinc-950/40 border border-zinc-800 text-center">
+                  <div className="entrar-zoom vidrio-suave p-6 rounded-2xl text-center">
                     <h3 className="text-base font-bold text-white mb-2 tracking-wide">Fecha no disponible</h3>
                     {motivos[date] && <p className="text-red-300 text-sm font-semibold mb-2">{motivos[date]}</p>}
                     <p className="text-zinc-400 text-sm leading-relaxed">
@@ -412,28 +411,28 @@ export default function BookingBarber() {
                 ) : loading ? (
                   <div className="py-10 text-center text-sm text-red-400/80 animate-pulse font-medium">Buscando horarios...</div>
                 ) : errorCarga ? (
-                  <div className="entrar-zoom p-6 rounded-xl bg-zinc-950/40 border border-amber-500/25 text-center">
+                  <div className="entrar-zoom vidrio-suave p-6 rounded-2xl text-center ring-1 ring-amber-500/25">
                     <h3 className="text-base font-bold text-white mb-2">No pudimos cargar los horarios</h3>
                     <p className="text-zinc-400 text-sm leading-relaxed mb-4">
                       Vuelve a intentarlo en un momento, o escríbele a {NOMBRE_BARBERO} y te agenda directo.
                     </p>
                     <div className="flex flex-col sm:flex-row gap-2 justify-center">
                       <button type="button" onClick={() => setRecarga(r => r + 1)}
-                        className="text-sm font-bold text-white bg-zinc-800 hover:bg-zinc-700 px-4 py-2.5 rounded-lg transition-colors">Reintentar</button>
+                        className="vidrio-pildora text-sm font-bold text-white px-4 py-2.5 rounded-xl active:scale-95 transition-transform">Reintentar</button>
                       <a href={`https://wa.me/${NUMERO_BARBERO}?text=${encodeURIComponent(`Hola, quiero agendar *${servicio.nombre}* para el ${formatearFechaLarga(date).toLowerCase()}. ¿Qué horarios tienes? 💈`)}`}
                         target="_blank" rel="noopener noreferrer"
                         className="tema-fijo text-sm font-bold text-white bg-emerald-600 hover:bg-emerald-500 px-4 py-2.5 rounded-lg transition-colors">Reservar por WhatsApp</a>
                     </div>
                   </div>
                 ) : grupos.length === 0 ? (
-                  <div className="p-6 rounded-xl bg-zinc-950/40 border border-zinc-800 text-center">
+                  <div className="entrar-zoom vidrio-suave p-6 rounded-2xl text-center">
                     <h3 className="text-base font-bold text-white mb-2">Sin horarios este día</h3>
                     <p className="text-zinc-400 text-sm leading-relaxed mb-4">
                       Ya no queda espacio para un servicio de {formatearDuracion(servicio.duracion)} {date === hoy ? 'hoy' : 'en esta fecha'}.
                     </p>
                     {!FECHA_UNICA && (
                       <button type="button" onClick={() => { setDate(sumarDias(date, 1)); setHoraSel(null); }}
-                        className="text-sm font-bold text-white bg-zinc-800 hover:bg-zinc-700 px-4 py-2 rounded-lg transition-colors">Ver el día siguiente →</button>
+                        className="vidrio-pildora text-sm font-bold text-white px-4 py-2.5 rounded-xl active:scale-95 transition-transform">Ver el día siguiente →</button>
                     )}
                   </div>
                 ) : (
@@ -450,7 +449,7 @@ export default function BookingBarber() {
                               className={`py-3 rounded-xl text-sm font-bold border transition-all active:scale-95 touch-manipulation
                                 ${g.noche
                                   ? 'bg-amber-900/10 text-amber-100/90 border-amber-700/30 hover:bg-amber-800/40 hover:border-amber-500/50'
-                                  : 'bg-zinc-950/30 text-gray-200 border-white/10 hover:bg-red-600/15 hover:border-red-500/50 hover:text-white'}`}>
+                                  : 'vidrio-suave text-gray-200 hover:bg-red-600/15 hover:border-red-500/50 hover:text-white'}`}>
                               {aTextoBonito(h)}
                             </button>
                           ))}
@@ -511,34 +510,37 @@ export default function BookingBarber() {
 
       {/* ======================= GALERÍA DE FOTOS ======================= */}
       {galeria && (
-        <div className="tema-fijo aparecer fixed inset-0 z-50 flex flex-col items-center justify-center p-4 bg-black/85 backdrop-blur-xl" onClick={cerrarFotos}>
-          <div className="entrar-zoom w-full max-w-sm" onClick={(e) => e.stopPropagation()}>
-            <div className="relative rounded-2xl overflow-hidden bg-zinc-900">
+        <div className="aparecer fixed inset-0 z-50 flex flex-col items-center justify-center p-4 bg-zinc-950/55 backdrop-blur-md" onClick={cerrarFotos}>
+          <div className="entrar-zoom vidrio-liquido vidrio-solido w-full max-w-sm rounded-[2rem] p-3" onClick={(e) => e.stopPropagation()}>
+            <div className="tema-fijo relative rounded-[1.4rem] overflow-hidden bg-zinc-900">
               <img src={galeria.servicio.fotos[galeria.idx]} alt={galeria.servicio.nombre} className="w-full aspect-[4/5] object-cover" />
-              <button type="button" onClick={cerrarFotos} aria-label="Cerrar" className="absolute top-3 right-3 w-9 h-9 rounded-full bg-black/60 text-white flex items-center justify-center">
-                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M18 6 6 18" /><path d="m6 6 12 12" /></svg>
+              <button type="button" onClick={cerrarFotos} aria-label="Cerrar" className="vidrio-pildora absolute top-3 right-3 w-10 h-10 rounded-full text-white flex items-center justify-center active:scale-90 transition-transform">
+                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M18 6 6 18" /><path d="m6 6 12 12" /></svg>
               </button>
               {galeria.servicio.fotos.length > 1 && (
                 <>
-                  <button type="button" aria-label="Anterior" onClick={() => setGaleria(g => g && { ...g, idx: (g.idx - 1 + g.servicio.fotos.length) % g.servicio.fotos.length })} className="absolute left-2 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-black/60 text-white text-xl">‹</button>
-                  <button type="button" aria-label="Siguiente" onClick={() => setGaleria(g => g && { ...g, idx: (g.idx + 1) % g.servicio.fotos.length })} className="absolute right-2 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-black/60 text-white text-xl">›</button>
-                  <div className="absolute bottom-3 inset-x-0 flex justify-center gap-1.5">
-                    {galeria.servicio.fotos.map((_, i) => <span key={i} className={`w-1.5 h-1.5 rounded-full ${i === galeria.idx ? 'bg-white' : 'bg-white/40'}`} />)}
+                  <button type="button" aria-label="Anterior" onClick={() => setGaleria(g => g && { ...g, idx: (g.idx - 1 + g.servicio.fotos.length) % g.servicio.fotos.length })} className="vidrio-pildora absolute left-2.5 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full text-white text-2xl leading-none active:scale-90 transition-transform">‹</button>
+                  <button type="button" aria-label="Siguiente" onClick={() => setGaleria(g => g && { ...g, idx: (g.idx + 1) % g.servicio.fotos.length })} className="vidrio-pildora absolute right-2.5 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full text-white text-2xl leading-none active:scale-90 transition-transform">›</button>
+                  <div className="vidrio-pildora absolute bottom-3 left-1/2 -translate-x-1/2 flex justify-center gap-1.5 px-2.5 py-1.5 rounded-full">
+                    {galeria.servicio.fotos.map((_, i) => <span key={i} className={`h-1.5 rounded-full transition-all ${i === galeria.idx ? 'w-4 bg-white' : 'w-1.5 bg-white/45'}`} />)}
                   </div>
                 </>
               )}
             </div>
-            <div className="mt-4">
-              <p className="text-white font-bold text-lg leading-tight">{galeria.servicio.nombre}</p>
-              <p className="text-sm text-zinc-400">{formatearDuracion(galeria.servicio.duracion)} · {formatearPrecio(galeria.servicio.precio)}</p>
+            <div className="flex items-center justify-between gap-3 px-2 mt-3.5">
+              <div className="min-w-0">
+                <p className="text-white font-black text-lg leading-tight">{galeria.servicio.nombre}</p>
+                <p className="text-sm text-zinc-400">{formatearDuracion(galeria.servicio.duracion)}</p>
+              </div>
+              <span className={`tema-fijo flex-shrink-0 text-sm px-3 py-1 rounded-full ${galeria.servicio.precio != null ? 'bg-red-600 text-white font-black' : 'bg-zinc-800 text-zinc-300'}`}>{formatearPrecio(galeria.servicio.precio)}</span>
             </div>
-            <div className="flex gap-3 mt-4">
+            <div className="flex gap-2.5 mt-4">
               <button type="button" onClick={cerrarFotos}
-                className="vidrio-pildora flex-1 inline-flex items-center justify-center gap-1.5 py-3.5 rounded-xl font-bold text-sm text-zinc-100 hover:text-white active:scale-95 transition-all">
+                className="vidrio-suave flex-1 inline-flex items-center justify-center gap-1.5 py-3.5 rounded-2xl font-bold text-sm text-zinc-200 hover:text-white active:scale-95 transition-all">
                 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" className="w-4 h-4"><path d="m15 18-6-6 6-6" /></svg> Regresar
               </button>
               <button type="button" onClick={() => elegirServicio(galeria.servicio)}
-                className="flex-[1.4] boton-brillo tema-fijo bg-gradient-to-r from-red-700 to-red-600 text-white font-black uppercase text-xs tracking-wider py-3.5 rounded-xl shadow-lg shadow-red-900/30 active:scale-95">
+                className="flex-[1.4] boton-brillo tema-fijo bg-gradient-to-r from-red-700 to-red-600 text-white font-black uppercase text-xs tracking-wider py-3.5 rounded-2xl shadow-lg shadow-red-600/30 active:scale-95">
                 Elegir este servicio
               </button>
             </div>
@@ -550,7 +552,7 @@ export default function BookingBarber() {
       {servicio && horaSel != null && (
         <div className="aparecer fixed inset-0 z-50 flex items-end sm:items-center justify-center p-4 bg-zinc-950/55 backdrop-blur-md">
           <div className="subir-hoja vidrio-liquido vidrio-solido w-full max-w-sm max-h-[92dvh] overflow-y-auto rounded-[2rem] p-6" onClick={(e) => e.stopPropagation()}>
-            <button onClick={cerrarModal} className="absolute top-4 right-4 text-zinc-500 hover:text-white p-2 bg-zinc-800/50 rounded-full transition-colors hover:bg-zinc-700"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M18 6 6 18" /><path d="m6 6 12 12" /></svg></button>
+            <button onClick={cerrarModal} aria-label="Cerrar" className="vidrio-suave absolute top-4 right-4 text-zinc-400 hover:text-white p-2 rounded-full transition-colors"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M18 6 6 18" /><path d="m6 6 12 12" /></svg></button>
 
             <div className="flex items-center gap-2.5 mb-4">
               <NumeroPaso n={3} activo />
@@ -558,7 +560,7 @@ export default function BookingBarber() {
             </div>
 
             {/* Resumen */}
-            <div className="rounded-2xl bg-zinc-950/40 border border-white/10 divide-y divide-white/10 mb-5 text-sm">
+            <div className="vidrio-suave rounded-2xl divide-y divide-white/10 mb-5 text-sm">
               <div className="flex justify-between gap-3 px-4 py-2.5"><span className="text-zinc-500">Servicio</span><span className="text-white font-bold text-right">{servicio.nombre}</span></div>
               <div className="flex justify-between gap-3 px-4 py-2.5"><span className="text-zinc-500">Día</span><span className="text-white font-bold text-right">{formatearFechaLarga(date)}</span></div>
               <div className="flex justify-between gap-3 px-4 py-2.5"><span className="text-zinc-500">Hora</span><span className="text-right"><span className="text-red-500 font-black">{aTextoBonito(horaSel)}</span><span className="block text-[11px] text-zinc-500">termina aprox. {aTextoBonito(horaSel + servicio.duracion)}</span></span></div>
@@ -566,7 +568,7 @@ export default function BookingBarber() {
             </div>
 
             {aplicaRecargo && (
-              <div className="mb-5 p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-start gap-3">
+              <div className="mb-5 p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/25 shadow-[inset_0_1px_0_rgb(255_255_255/0.12)] flex items-start gap-3">
                 <IconoLuna className="w-5 h-5 text-amber-500 mt-0.5 flex-shrink-0" />
                 <div>
                   <p className="text-amber-400 text-[11px] font-black uppercase tracking-widest mb-1">Cargo Nocturno</p>
@@ -581,15 +583,15 @@ export default function BookingBarber() {
               </p>
               <div className="space-y-2 group">
                 <label className="text-xs font-bold text-zinc-500 uppercase tracking-wider group-focus-within:text-red-500/80 transition-colors ml-1">Tu Nombre</label>
-                <input type="text" placeholder="Ej: Josué del Cid" required autoComplete="name" value={name} onChange={e => setName(e.target.value)} className="w-full bg-zinc-950/40 border border-white/10 text-white rounded-xl p-4 text-base focus:border-red-600/80 focus:ring-2 focus:ring-red-900/20 outline-none transition-all placeholder:text-zinc-600/50" />
+                <input type="text" placeholder="Ej: Josué del Cid" required autoComplete="name" value={name} onChange={e => setName(e.target.value)} className="vidrio-suave w-full text-white rounded-2xl p-4 text-base focus:border-red-600/80 focus:ring-2 focus:ring-red-900/20 outline-none transition-all placeholder:text-zinc-600/50" />
               </div>
               <div className="space-y-2 group">
                 <label className="text-xs font-bold text-zinc-500 uppercase tracking-wider group-focus-within:text-red-500/80 transition-colors ml-1">Tu Teléfono</label>
-                <input type="tel" inputMode="numeric" autoComplete="tel" placeholder="Ej: 5555-5555" required value={phone} onChange={e => setPhone(e.target.value)} className="w-full bg-zinc-950/40 border border-white/10 text-white rounded-xl p-4 text-base focus:border-red-600/80 focus:ring-2 focus:ring-red-900/20 outline-none transition-all placeholder:text-zinc-600/50" />
+                <input type="tel" inputMode="numeric" autoComplete="tel" placeholder="Ej: 5555-5555" required value={phone} onChange={e => setPhone(e.target.value)} className="vidrio-suave w-full text-white rounded-2xl p-4 text-base focus:border-red-600/80 focus:ring-2 focus:ring-red-900/20 outline-none transition-all placeholder:text-zinc-600/50" />
                 {phone && !telefonoValido && <p className="text-[11px] text-amber-400/90 ml-1">El número debe tener 8 dígitos.</p>}
               </div>
               <div className="pt-2 flex gap-3">
-                <button type="button" onClick={cerrarModal} className="flex-1 py-3.5 rounded-xl font-bold text-sm text-zinc-400 hover:bg-zinc-800/80 hover:text-white transition-colors border border-transparent hover:border-zinc-700/50">Volver</button>
+                <button type="button" onClick={cerrarModal} className="vidrio-suave flex-1 py-3.5 rounded-2xl font-bold text-sm text-zinc-300 hover:text-white transition-colors">Volver</button>
                 <button type="submit" disabled={submitting} className={`flex-[2] py-3.5 rounded-xl font-black tracking-wider uppercase text-sm transition-all active:scale-95 ${submitting ? 'bg-zinc-800 text-zinc-500 cursor-wait' : 'boton-brillo tema-fijo bg-gradient-to-r from-red-700 to-red-600 text-white shadow-lg shadow-red-600/30 hover:from-red-600 hover:to-red-500'}`}>
                   {submitting ? 'Confirmando...' : 'Confirmar Reserva'}
                 </button>

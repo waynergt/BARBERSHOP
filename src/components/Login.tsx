@@ -7,6 +7,7 @@ import { useState } from 'react';
 import { signInWithEmailAndPassword } from 'firebase/auth';
 import { toast } from 'sonner';
 import { auth } from '../firebase/auth';
+import FondoBarberia from './FondoBarberia';
 
 const DOMINIO_USUARIOS = 'jbarber.app';
 
@@ -55,8 +56,9 @@ export default function Login() {
   };
 
   return (
-    <div className="min-h-dvh bg-zinc-950 flex items-center justify-center p-4">
-      <div className="bg-zinc-900 p-8 rounded-2xl border border-zinc-800 w-full max-w-sm shadow-2xl">
+    <div className="min-h-dvh relative flex items-center justify-center p-4 font-sans">
+      <FondoBarberia />
+      <div className="entrar-zoom relative z-10 vidrio-liquido vidrio-solido p-8 rounded-[2rem] w-full max-w-sm">
         <h2 className="text-xl font-bold text-white mb-6 text-center">Acceso Administrativo</h2>
 
         <form onSubmit={handleSubmit} className="space-y-4">
@@ -70,7 +72,7 @@ export default function Login() {
             required
             value={usuario}
             onChange={(e) => setUsuario(e.target.value)}
-            className="w-full bg-zinc-950 border border-zinc-700 text-white p-3 rounded-lg focus:border-red-700 outline-none transition-colors"
+            className="vidrio-suave w-full text-white p-3.5 rounded-2xl focus:border-red-600 outline-none transition-colors placeholder:text-zinc-500"
             autoFocus
           />
           <input
@@ -80,14 +82,14 @@ export default function Login() {
             required
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            className="w-full bg-zinc-950 border border-zinc-700 text-white p-3 rounded-lg focus:border-red-700 outline-none transition-colors"
+            className="vidrio-suave w-full text-white p-3.5 rounded-2xl focus:border-red-600 outline-none transition-colors placeholder:text-zinc-500"
           />
           {error && <p className="text-red-500 text-sm text-center">{error}</p>}
 
           <button
             type="submit"
             disabled={entrando}
-            className="w-full bg-red-700 text-white font-bold py-3 rounded-lg hover:bg-red-800 transition-colors shadow-lg disabled:opacity-60 disabled:cursor-wait"
+            className="boton-brillo w-full bg-gradient-to-r from-red-700 to-red-600 text-white font-bold py-3.5 rounded-2xl hover:from-red-600 hover:to-red-500 transition-colors shadow-lg shadow-red-900/40 disabled:opacity-60 disabled:cursor-wait"
           >
             {entrando ? 'Entrando...' : 'Ingresar'}
           </button>

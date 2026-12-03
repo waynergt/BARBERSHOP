@@ -13,7 +13,7 @@ type Modo = 'cita' | 'bloqueo';
 const deInputHora = (v: string) => { const [h, m] = v.split(':').map(Number); return h * 60 + m; };
 const aInputHora = (min: number) => `${String(Math.floor(min / 60) % 24).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
 
-const campo = 'w-full bg-zinc-950/60 border border-white/10 text-white rounded-xl px-3 py-2.5 text-sm outline-none focus:border-red-600 placeholder:text-zinc-600 [color-scheme:dark]';
+const campo = 'w-full vidrio-suave text-white rounded-xl px-3 py-2.5 text-sm outline-none focus:border-red-600 placeholder:text-zinc-600 [color-scheme:dark]';
 
 export default function NuevaCita({ fechaInicial, onCerrar, onCreada }: { fechaInicial?: string; onCerrar: () => void; onCreada: () => void }) {
   const hoy = fechaLocal();
@@ -90,15 +90,15 @@ export default function NuevaCita({ fechaInicial, onCerrar, onCreada }: { fechaI
   };
 
   return (
-    <div className="aparecer fixed inset-0 z-50 flex items-end sm:items-center justify-center p-4 bg-black/70 backdrop-blur-md" onClick={onCerrar}>
+    <div className="aparecer fixed inset-0 z-50 flex items-end sm:items-center justify-center p-4 bg-black/55 backdrop-blur-md" onClick={onCerrar}>
       <form onSubmit={guardar} onClick={e => e.stopPropagation()}
-        className="subir-hoja w-full max-w-md max-h-[92dvh] overflow-y-auto bg-zinc-900/95 border border-white/10 rounded-3xl p-5 shadow-2xl space-y-4">
+        className="subir-hoja w-full max-w-md max-h-[92dvh] overflow-y-auto vidrio-liquido vidrio-solido rounded-[2rem] p-5 space-y-4">
         <div className="flex items-center justify-between">
           <h3 className="text-xl font-black text-white">{modo === 'cita' ? 'Nueva cita' : 'Bloquear horario'}</h3>
           <button type="button" onClick={onCerrar} aria-label="Cerrar" className="w-9 h-9 rounded-full bg-zinc-800 text-zinc-400 hover:text-white">✕</button>
         </div>
 
-        <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-zinc-950/60 border border-white/5" role="tablist">
+        <div className="grid grid-cols-2 gap-1 p-1 rounded-xl vidrio-suave" role="tablist">
           {(['cita', 'bloqueo'] as Modo[]).map(m => (
             <button key={m} type="button" role="tab" aria-selected={modo === m} onClick={() => setModo(m)}
               className={`py-2 rounded-lg text-sm font-bold transition-colors ${modo === m ? 'bg-red-700 text-white' : 'text-zinc-400 hover:text-white'}`}>
@@ -137,7 +137,7 @@ export default function NuevaCita({ fechaInicial, onCerrar, onCreada }: { fechaI
               )}
               <label className="flex items-center justify-end gap-2 text-[11px] text-zinc-500 mt-2">Otra hora
                 <input type="time" value={horaManual} onChange={e => setHoraManual(e.target.value)}
-                  className="bg-zinc-950/60 border border-white/10 text-white rounded-lg px-2 py-1 text-xs outline-none focus:border-red-600 [color-scheme:dark]" />
+                  className="vidrio-suave text-white rounded-lg px-2 py-1 text-xs outline-none focus:border-red-600 [color-scheme:dark]" />
               </label>
             </div>
 
