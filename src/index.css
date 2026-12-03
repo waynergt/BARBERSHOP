@@ -1,1 +1,163 @@
 @import "tailwindcss";
+
+/* =====================================================================
+   FONDO DE LA BARBERÍA (100% CSS: no descarga ninguna foto)
+   Capas: luces rojas/ámbar + rayas diagonales tipo poste de barbero + grano.
+   ===================================================================== */
+.fondo-barberia {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-color: #09090b;
+  background-image:
+    radial-gradient(ellipse 70% 45% at 50% -5%, rgb(220 38 38 / 0.28), transparent 70%),
+    radial-gradient(ellipse 55% 40% at 0% 35%, rgb(127 29 29 / 0.35), transparent 70%),
+    radial-gradient(ellipse 60% 45% at 100% 85%, rgb(180 83 9 / 0.16), transparent 70%),
+    radial-gradient(ellipse 80% 60% at 50% 110%, rgb(69 10 10 / 0.6), transparent 70%);
+}
+
+/* Rayas del poste de barbero, muy suaves y desvanecidas hacia el centro */
+.fondo-barberia::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: repeating-linear-gradient(
+    -45deg,
+    rgb(220 38 38 / 0.07) 0 22px,
+    transparent 22px 44px,
+    rgb(255 255 255 / 0.035) 44px 66px,
+    transparent 66px 88px
+  );
+  mask-image: radial-gradient(ellipse 75% 65% at 50% 15%, black, transparent 75%);
+}
+
+/* Grano fino para que no se vea "plano" */
+.fondo-barberia::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  opacity: 0.07;
+  mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* Franja de poste de barbero (decorativa, estática) */
+.franja-barbero {
+  height: 4px;
+  border-radius: 999px;
+  background: repeating-linear-gradient(
+    -45deg,
+    #dc2626 0 8px,
+    #fafafa 8px 16px,
+    #1d4ed8 16px 24px,
+    #fafafa 24px 32px
+  );
+  box-shadow: 0 0 18px rgb(220 38 38 / 0.45);
+}
+
+@layer components {
+/* Tarjetas tipo "vidrio" con borde iluminado arriba */
+.tarjeta-vidrio {
+  background: linear-gradient(180deg, rgb(39 39 42 / 0.72), rgb(24 24 27 / 0.82));
+  border: 1px solid rgb(255 255 255 / 0.06);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.06),
+    0 25px 50px -12px rgb(0 0 0 / 0.7);
+  backdrop-filter: blur(14px);
+}
+}
+
+/* =====================================================================
+   ANIMACIONES (solo si la persona NO pidió reducir movimiento)
+   ===================================================================== */
+@keyframes entrar {
+  from { opacity: 0; translate: 0 14px; }
+  to   { opacity: 1; translate: 0 0; }
+}
+@keyframes entrar-zoom {
+  from { opacity: 0; scale: 0.96; }
+  to   { opacity: 1; scale: 1; }
+}
+@keyframes subir-hoja {
+  from { opacity: 0; translate: 0 40px; }
+  to   { opacity: 1; translate: 0 0; }
+}
+@keyframes aparecer {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+.entrar {
+  --stagger: 60ms;
+  @media (prefers-reduced-motion: no-preference) {
+    animation: entrar 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation-delay: calc(var(--i, 0) * var(--stagger));
+  }
+}
+.entrar-zoom {
+  @media (prefers-reduced-motion: no-preference) {
+    animation: entrar-zoom 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+}
+.subir-hoja {
+  @media (prefers-reduced-motion: no-preference) {
+    animation: subir-hoja 0.4s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+}
+.aparecer {
+  animation: aparecer 0.25s ease-out both;
+}
+
+/* Botón principal con brillo que cruza al pasar el mouse */
+/* En la capa "components" para que las utilidades de Tailwind (ej. "fixed") puedan ganarle */
+@layer components {
+  .boton-brillo {
+    position: relative;
+    overflow: hidden;
+  }
+}
+.boton-brillo::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  translate: -120% 0;
+  background: linear-gradient(100deg, transparent 30%, rgb(255 255 255 / 0.28) 50%, transparent 70%);
+  pointer-events: none;
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .boton-brillo:hover::after {
+    translate: 120% 0;
+    transition: translate 0.7s ease;
+  }
+}
+
+/* Mini poste de barbero del letrero de estado.
+   Con la barbería abierta brilla y sus rayas suben unos segundos (no se queda moviéndose). */
+.poste-barbero {
+  flex-shrink: 0;
+  width: 10px;
+  height: 30px;
+  border-radius: 999px;
+  border: 1px solid rgb(255 255 255 / 0.25);
+  background: repeating-linear-gradient(
+    -45deg,
+    #dc2626 0 5px,
+    #fafafa 5px 10px,
+    #1d4ed8 10px 15px,
+    #fafafa 15px 20px
+  ) 0 0 / 100% 28px;
+  box-shadow: 0 0 12px rgb(220 38 38 / 0.55);
+}
+.poste-barbero:not(.poste-apagado) {
+  @media (prefers-reduced-motion: no-preference) {
+    animation: poste-gira 1.2s linear 4;
+  }
+}
+.poste-apagado {
+  filter: grayscale(1) brightness(0.65);
+  box-shadow: none;
+}
+@keyframes poste-gira {
+  to { background-position: 0 -28px; }
+}

@@ -1,250 +1,500 @@
-import { useState, useEffect } from 'react';
-import { crearCita, obtenerHorariosOcupados } from '../services/citas'; 
+import { useState, useEffect, useRef } from 'react';
+import { crearCita, obtenerBloquesOcupados } from '../services/citas';
 import { toast } from 'sonner';
-import logoImg from '../assets/logo.png'; 
+import logoImg from '../assets/logo.png';
+import EstadoBarberia from './EstadoBarberia';
+import { useDiasLibres } from '../hooks/useDiasLibres';
+import { MINUTOS_PARA_CONFIRMAR, NOMBRE_BARBERO } from '../data/negocio';
+import {
+  SERVICIOS, CATEGORIAS, formatearPrecio, formatearDuracion, type Servicio,
+} from '../data/servicios';
+import {
+  fechaLocal, sumarDias, diaDeSemana, formatearFechaLarga, aTexto, aTextoBonito,
+  calcularHorasDisponibles, INICIO_RECARGO, type Bloque,
+} from '../utils/horarios';
 
-const BACKGROUND_IMAGE_URL = "https://images.unsplash.com/photo-1503951914875-452162b7f342?q=80&w=2070&auto=format&fit=crop&ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D";
-const NUMERO_BARBERO = "50256927575"; 
+const NUMERO_BARBERO = "50256927575";
 
 // 👇 INTERRUPTOR DE EMERGENCIA (Falso = abierto al público, True = mensaje rojo de cerrado total)
-const MODO_EMERGENCIA = false; 
+const MODO_EMERGENCIA = false;
 
 // 👇 FECHA ÚNICA (Si quieres que SOLO se pueda reservar un día, ponlo aquí. Para normalidad, déjalo vacío: "")
-const FECHA_UNICA = ""; 
+const FECHA_UNICA = "";
 
-// 👇 FECHAS BLOQUEADAS: Pon aquí entre comillas las fechas que el barbero no trabajará (Formato: AAAA-MM-DD)
-// Puedes agregar más separándolas por comas, ej: ["2026-05-15", "2026-12-25"]
-const FECHAS_BLOQUEADAS = ["2026-05-15"];
+// 👇 FECHAS BLOQUEADAS: ahora se ponen desde el panel (Ajustes → Días libres).
+//    También se pueden fijar en código en src/data/negocio.ts
+
+// 👇 Cuántos días hacia adelante se muestran en la barra de fechas
+const DIAS_VISIBLES = 21;
+
+const DIAS_CORTOS = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
+const MESES_CORTOS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+
+// ---------------------------------------------------------------------
+// Íconos pequeños
+// ---------------------------------------------------------------------
+const IconoServicio = ({ tipo, className = '' }: { tipo?: Servicio['icono']; className?: string }) => {
+  const props = { xmlns: 'http://www.w3.org/2000/svg', viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.6, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, className };
+  if (tipo === 'barba') return (
+    <svg {...props}><path d="M5 6v4a7 7 0 0 0 14 0V6" /><path d="M9 14c1 .8 2 1 3 1s2-.2 3-1" /><path d="M8 19c1.2 1.3 2.6 2 4 2s2.8-.7 4-2" /></svg>
+  );
+  if (tipo === 'ceja') return (
+    <svg {...props}><path d="M3 10c3-3 7-4 11-3" /><path d="M14 7c2.5.5 5 1.8 7 4" /><circle cx="12" cy="16" r="3" /><path d="M5 16c2-2.5 4.5-3.5 7-3.5s5 1 7 3.5" /></svg>
+  );
+  return (
+    <svg {...props}><circle cx="6" cy="6" r="3" /><circle cx="6" cy="18" r="3" /><line x1="20" x2="8.12" y1="4" y2="15.88" /><line x1="14.47" x2="20" y1="14.48" y2="20" /><line x1="8.12" x2="12" y1="8.12" y2="12" /></svg>
+  );
+};
+
+const IconoCheck = ({ className = '' }) => (
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M20 6 9 17l-5-5" /></svg>
+);
+
+const IconoLuna = ({ className = '' }) => (
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" /></svg>
+);
+
+const NumeroPaso = ({ n, activo }: { n: number; activo: boolean }) => (
+  <span className={`w-6 h-6 rounded-full text-xs font-black flex items-center justify-center flex-shrink-0 ${activo ? 'bg-red-600 text-white' : 'bg-zinc-800 text-zinc-500'}`}>{n}</span>
+);
+
+// ---------------------------------------------------------------------
 
 export default function BookingBarber() {
-  const [date, setDate] = useState(FECHA_UNICA || new Date().toISOString().split('T')[0]);
-  const [reservedSlots, setReservedSlots] = useState<string[]>([]);
-  const [selectedSlot, setSelectedSlot] = useState<string | null>(null);
+  const hoy = fechaLocal();
+  const [servicio, setServicio] = useState<Servicio | null>(null);
+  const [date, setDate] = useState(FECHA_UNICA || hoy);
+  const [ocupadas, setOcupadas] = useState<Bloque[]>([]);
+  const [horaSel, setHoraSel] = useState<number | null>(null);
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [recarga, setRecarga] = useState(0);
+  const [galeria, setGaleria] = useState<{ servicio: Servicio; idx: number } | null>(null);
 
-  // Verificamos si la fecha elegida en el calendario está en la lista de bloqueadas
+  const paso2Ref = useRef<HTMLDivElement>(null);
+  const paso1Ref = useRef<HTMLDivElement>(null);
+
+  const { fechas: FECHAS_BLOQUEADAS, motivos } = useDiasLibres();
   const isDiaBloqueado = FECHAS_BLOQUEADAS.includes(date);
 
-  // --- LÓGICA DE HORARIOS Y DOMINGOS ---
-  const diaSemana = new Date(`${date}T12:00:00`).getDay();
-  const esDomingo = diaSemana === 0;
-
-  const morningSlots = [
-    '09:00 AM', '09:30 AM', '10:00 AM', '10:30 AM', 
-    '11:00 AM', '11:30 AM', '12:00 PM', '12:30 PM'
-  ];
-
-  let afternoonSlots = [
-    '02:00 PM', '02:30 PM', '03:00 PM', '03:30 PM', 
-    '04:00 PM', '04:30 PM', '05:00 PM', '05:30 PM', 
-    '06:00 PM', '06:30 PM', '07:00 PM', '07:30 PM', 
-    '08:00 PM', '08:30 PM', '09:00 PM', '09:30 PM', 
-    '10:00 PM', '10:30 PM', '11:00 PM', '11:30 PM'
-  ];
-
-  if (esDomingo) {
-    afternoonSlots = [
-      '02:00 PM', '02:30 PM', '03:00 PM', '03:30 PM', 
-      '04:00 PM', '04:30 PM', '05:00 PM'
-    ];
-  }
-
-  const allTimes = [...morningSlots, ...afternoonSlots];
-
-  // LÓGICA: ¿Es horario con recargo nocturno?
-  const isHorarioNocturno = (slot: string | null) => {
-    if (!slot) return false;
-    if (slot.includes('AM') || slot.includes('12:')) return false; 
-    const hour = parseInt(slot.split(':')[0], 10);
-    return slot.includes('PM') && hour >= 8 && hour !== 12;
-  };
-
-  const aplicaRecargo = isHorarioNocturno(selectedSlot);
+  // Días que se muestran en la barra
+  const dias = FECHA_UNICA ? [FECHA_UNICA] : Array.from({ length: DIAS_VISIBLES }, (_, i) => sumarDias(hoy, i));
+  if (!dias.includes(date)) dias.push(date);
 
   useEffect(() => {
-    // Si es emergencia o un día bloqueado, no buscamos horarios en internet para ahorrar datos
-    if (MODO_EMERGENCIA || isDiaBloqueado) return; 
-    
+    if (MODO_EMERGENCIA || isDiaBloqueado) return;
+    let cancelado = false;
     const fetchSlots = async () => {
       setLoading(true);
-      setReservedSlots([]);
+      setOcupadas([]);
       try {
-        const ocupados = await obtenerHorariosOcupados(date);
-        setReservedSlots(ocupados);
-      } catch (error) {
-        toast.error("Error al cargar disponibilidad");
+        const bloques = await obtenerBloquesOcupados(date);
+        if (!cancelado) setOcupadas(bloques);
+      } catch {
+        if (!cancelado) toast.error("Error al cargar disponibilidad");
       } finally {
-        setLoading(false);
+        if (!cancelado) setLoading(false);
       }
     };
     fetchSlots();
-  }, [date, isDiaBloqueado]);
+    return () => { cancelado = true; };
+  }, [date, isDiaBloqueado, recarga]);
+
+  const elegirServicio = (s: Servicio) => {
+    setServicio(s);
+    setGaleria(null);
+    setTimeout(() => paso2Ref.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80);
+  };
+
+  const cambiarServicio = () => {
+    setServicio(null);
+    setTimeout(() => paso1Ref.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80);
+  };
+
+  const horasDisponibles = servicio && !isDiaBloqueado
+    ? calcularHorasDisponibles(date, servicio.duracion, ocupadas)
+    : [];
+
+  const grupos = [
+    { titulo: 'Mañana', horas: horasDisponibles.filter(h => h < 13 * 60), noche: false },
+    { titulo: 'Tarde', horas: horasDisponibles.filter(h => h >= 13 * 60 && h < INICIO_RECARGO), noche: false },
+    { titulo: 'Noche', horas: horasDisponibles.filter(h => h >= INICIO_RECARGO), noche: true },
+  ].filter(g => g.horas.length > 0);
+
+  const aplicaRecargo = horaSel != null && horaSel >= INICIO_RECARGO;
+  const telefonoLimpio = phone.replace(/\D/g, '');
+  const telefonoValido = telefonoLimpio.length === 8;
+
+  const cerrarModal = () => { setHoraSel(null); };
 
   const handleBooking = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedSlot || !name || !phone) return;
+    if (!servicio || horaSel == null || !name.trim()) return;
+    if (!telefonoValido) { toast.error("Escribe tu número de 8 dígitos"); return; }
+
+    const horaInicio = aTexto(horaSel);
+    const horaFin = aTexto(horaSel + servicio.duracion);
     setSubmitting(true);
     try {
-      await crearCita({ clienteNombre: name, telefono: phone, fecha: date, hora: selectedSlot });
-      toast.success(`¡Reserva confirmada a las ${selectedSlot}!`, { description: 'Abriendo WhatsApp...', duration: 4000 });
-      setReservedSlots([...reservedSlots, selectedSlot]);
-      
+      const { codigo } = await crearCita({
+        clienteNombre: name.trim(),
+        telefono: telefonoLimpio,
+        fecha: date,
+        hora: horaInicio,
+        horaFin,
+        servicioId: servicio.id,
+        servicioNombre: servicio.nombre,
+        duracion: servicio.duracion,
+        precio: servicio.precio,
+      });
+      toast.success(`¡Hora apartada: ${aTextoBonito(horaSel)}!`, { description: 'Envía el WhatsApp que se abrirá para confirmarla.', duration: 5000 });
+      setOcupadas(prev => [...prev, { inicio: horaSel, fin: horaSel + servicio.duracion }]);
+
       const notaRecargo = aplicaRecargo ? "\n*(Enterado del recargo extra por horario nocturno)* 🌙" : "";
-      const mensaje = `Hola, soy *${name}*. 👋\nAcabo de reservar mi corte en la web para el día *${date}* a las *${selectedSlot}*.\nMi número es: ${phone}.${notaRecargo}\n¡Nos vemos! 💈`;
-      
+      const precioTxt = servicio.precio != null ? ` — Q${servicio.precio}` : '';
+      const mensaje =
+        `Hola, soy *${name.trim()}*. 👋\n` +
+        `Acabo de reservar en la web:\n` +
+        `✂️ *${servicio.nombre}* (${formatearDuracion(servicio.duracion)})${precioTxt}\n` +
+        `📅 *${formatearFechaLarga(date)}*\n` +
+        `🕒 *${aTextoBonito(horaSel)}* a *${aTextoBonito(horaSel + servicio.duracion)}*\n` +
+        `Mi número es: ${telefonoLimpio}.${notaRecargo}\n` +
+        `🔖 Código de reserva: *#${codigo}*\n¡Nos vemos! 💈`;
+
       const urlWhatsApp = `https://wa.me/${NUMERO_BARBERO}?text=${encodeURIComponent(mensaje)}`;
-      
       setTimeout(() => { window.location.href = urlWhatsApp; }, 500);
       cerrarModal();
     } catch (error) {
-      toast.error("Hubo un error al reservar");
+      if (error instanceof Error && error.message === 'HORARIO_OCUPADO') {
+        toast.error("Alguien acaba de tomar ese horario", { description: "Elige otra hora, por favor." });
+        cerrarModal();
+        setRecarga(r => r + 1);
+      } else if ((error as { code?: string }).code === 'permission-denied') {
+        // Día libre puesto hace un momento o número bloqueado: no se explica el motivo
+        toast.error("No se pudo completar la reserva", { description: `Escríbele a ${NOMBRE_BARBERO} por WhatsApp para agendar.` });
+      } else {
+        toast.error("Hubo un error al reservar");
+      }
     } finally {
       setSubmitting(false);
     }
   };
 
-  const cerrarModal = () => { setSelectedSlot(null); setName(''); setPhone(''); };
+  // ---------------- Tarjetas de servicio ----------------
+  const tarjetaFoto = (s: Servicio, i: number) => {
+    const activo = servicio?.id === s.id;
+    return (
+      <div key={s.id} style={{ '--i': i } as React.CSSProperties}
+        className={`entrar group relative rounded-2xl overflow-hidden border transition-[border-color,box-shadow] duration-300 ${activo ? 'border-red-500 ring-2 ring-red-600/60' : 'border-white/5 hover:border-red-500/40 hover:shadow-[0_10px_40px_-10px_rgb(220_38_38/0.45)]'}`}>
+        <button type="button" onClick={() => elegirServicio(s)} className="block w-full text-left active:scale-[0.98] transition-transform touch-manipulation">
+          <div className="aspect-[4/5] bg-zinc-900 overflow-hidden">
+            <img src={s.fotos[0]} alt={s.nombre} loading="lazy" decoding="async" className="w-full h-full object-cover motion-safe:transition-transform motion-safe:duration-700 motion-safe:group-hover:scale-105" />
+          </div>
+          <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black via-black/80 to-transparent pt-12 pb-3 px-3">
+            <p className="text-white font-bold text-sm leading-tight">{s.nombre}</p>
+            <div className="flex items-center justify-between gap-2 mt-1">
+              <span className="text-[11px] text-zinc-300">{formatearDuracion(s.duracion)}</span>
+              <span className={`text-[11px] px-2 py-0.5 rounded-full ${s.precio != null ? 'bg-red-600/90 text-white font-black' : 'bg-white/10 text-zinc-300'}`}>{formatearPrecio(s.precio)}</span>
+            </div>
+          </div>
+        </button>
+        {activo && (
+          <span className="absolute top-2 left-2 w-7 h-7 rounded-full bg-red-600 text-white flex items-center justify-center shadow-lg"><IconoCheck className="w-4 h-4" /></span>
+        )}
+        <button type="button" onClick={() => setGaleria({ servicio: s, idx: 0 })} aria-label={`Ver fotos de ${s.nombre}`}
+          className="absolute top-2 right-2 h-7 px-2 rounded-full bg-black/55 backdrop-blur text-zinc-200 text-[10px] font-bold flex items-center gap-1 border border-white/10">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className="w-3.5 h-3.5"><circle cx="11" cy="11" r="7" /><path d="m21 21-4.3-4.3" /></svg>
+          {s.fotos.length > 1 ? s.fotos.length : 'Ver'}
+        </button>
+      </div>
+    );
+  };
+
+  const filaServicio = (s: Servicio, i: number) => {
+    const activo = servicio?.id === s.id;
+    return (
+      <button key={s.id} type="button" onClick={() => elegirServicio(s)} style={{ '--i': i } as React.CSSProperties}
+        className={`entrar w-full flex items-center gap-3 p-3 rounded-2xl border text-left transition-all active:scale-[0.98] touch-manipulation ${activo ? 'border-red-500 ring-2 ring-red-600/60 bg-zinc-900' : 'border-white/5 bg-zinc-950/40 hover:border-red-500/40 hover:bg-zinc-900/70'}`}>
+        <span className={`w-11 h-11 rounded-xl flex items-center justify-center flex-shrink-0 ${activo ? 'bg-red-600 text-white' : 'bg-zinc-800 text-zinc-300'}`}>
+          {activo ? <IconoCheck className="w-5 h-5" /> : <IconoServicio tipo={s.icono} className="w-6 h-6" />}
+        </span>
+        <span className="flex-1 min-w-0">
+          <span className="block text-white font-bold text-sm">{s.nombre}</span>
+          <span className="block text-[11px] text-zinc-400 mt-0.5">{formatearDuracion(s.duracion)}</span>
+        </span>
+        <span className={`text-sm flex-shrink-0 ${s.precio != null ? 'text-white font-black' : 'text-zinc-500 text-[11px]'}`}>{formatearPrecio(s.precio)}</span>
+      </button>
+    );
+  };
 
   return (
-    <div className="min-h-dvh relative flex flex-col items-center py-8 px-4 font-sans text-gray-200 overflow-hidden">
-      <div className="absolute inset-0 z-0 bg-cover bg-center bg-no-repeat bg-fixed transform scale-105" style={{ backgroundImage: `url('${BACKGROUND_IMAGE_URL}')` }}></div>
-      <div className="absolute inset-0 z-0 bg-gradient-to-b from-zinc-950/90 via-zinc-950/85 to-zinc-950/95 backdrop-blur-[2px]"></div>
+    <div className="min-h-dvh relative flex flex-col items-center py-8 px-4 font-sans text-gray-200">
+      <div className="fondo-barberia" aria-hidden="true" />
 
       <div className="relative z-10 w-full flex flex-col items-center">
-        <div className="max-w-md w-full mb-8 text-center flex flex-col items-center animate-in fade-in slide-in-from-top-5 duration-700">
-          <img src={logoImg} alt="Logo JBarber Shop" className="w-32 md:w-40 mb-4 object-contain drop-shadow-[0_0_25px_rgba(255,255,255,0.15)]" />
-          <p className="text-zinc-400 uppercase text-xs tracking-[0.3em] font-medium">Reserva tu estilo</p>
-        </div>
+        <header className="entrar max-w-md w-full mb-8 text-center flex flex-col items-center">
+          <div className="relative mb-4">
+            <div className="absolute inset-0 -m-6 rounded-full bg-red-600/20 blur-3xl" aria-hidden="true" />
+            <img src={logoImg} alt="Josué Barber Shop" width={160} height={160} fetchPriority="high" className="relative w-32 md:w-40 object-contain drop-shadow-[0_0_25px_rgba(255,255,255,0.15)]" />
+          </div>
+          <div className="franja-barbero w-24 mb-4" aria-hidden="true" />
+          <p className="text-zinc-300 uppercase text-xs tracking-[0.35em] font-semibold mb-4">Reserva tu estilo</p>
+          {!MODO_EMERGENCIA && <EstadoBarberia />}
+        </header>
 
         {MODO_EMERGENCIA ? (
-          <div className="max-w-md w-full bg-red-950/40 border border-red-500/30 p-8 rounded-2xl shadow-2xl mb-10 text-center backdrop-blur-md animate-in zoom-in-95 duration-500">
-             <div className="w-16 h-16 bg-red-900/50 rounded-full flex items-center justify-center mx-auto mb-4 border border-red-500/50">
-               <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-red-400"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
-             </div>
-             <h2 className="text-xl font-bold text-white mb-3">Aviso Importante</h2>
-             <p className="text-zinc-300 text-sm leading-relaxed mb-2">
-               Por motivos de fuerza mayor (salud), la barbería permanecerá <span className="font-bold text-red-400">cerrada hasta nuevo aviso</span>.
-             </p>
-             <p className="text-zinc-400 text-xs mt-4">Agradecemos tu comprensión. Nos vemos pronto.</p>
+          <div className="entrar-zoom max-w-md w-full bg-red-950/40 border border-red-500/30 p-8 rounded-2xl shadow-2xl mb-10 text-center backdrop-blur-md">
+            <div className="w-16 h-16 bg-red-900/50 rounded-full flex items-center justify-center mx-auto mb-4 border border-red-500/50">
+              <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-red-400"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" /><line x1="12" y1="9" x2="12" y2="13" /><line x1="12" y1="17" x2="12.01" y2="17" /></svg>
+            </div>
+            <h2 className="text-xl font-bold text-white mb-3">Aviso Importante</h2>
+            <p className="text-zinc-300 text-sm leading-relaxed mb-2">
+              Por motivos de fuerza mayor (salud), la barbería permanecerá <span className="font-bold text-red-400">cerrada hasta nuevo aviso</span>.
+            </p>
+            <p className="text-zinc-400 text-xs mt-4">Agradecemos tu comprensión. Nos vemos pronto.</p>
           </div>
         ) : (
-          <div className="max-w-md w-full bg-zinc-900/80 backdrop-blur-md p-5 rounded-2xl border border-zinc-800/50 shadow-2xl mb-10 animate-in fade-in slide-in-from-bottom-5 duration-700 delay-100">
-            <div className="mb-6">
-              <label className="block text-xs font-bold text-zinc-500 uppercase mb-2 ml-1">Selecciona una fecha</label>
-              <div className="relative">
-                <input 
-                  type="date" 
-                  value={date} 
-                  min={FECHA_UNICA || new Date().toISOString().split('T')[0]} 
-                  max={FECHA_UNICA || undefined}
-                  onChange={(e) => { setDate(e.target.value); setSelectedSlot(null); }} 
-                  className="w-full bg-zinc-950/50 border border-zinc-700/50 text-white rounded-xl p-3 outline-none focus:border-red-700/80 focus:ring-1 focus:ring-red-700/50 transition-all text-base appearance-none relative z-10" 
-                />
-                 <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="absolute right-3 top-3.5 text-zinc-500 pointer-events-none z-0 opacity-50"><rect width="18" height="18" x="3" y="4" rx="2" ry="2"/><line x1="16" x2="16" y1="2" y2="6"/><line x1="8" x2="8" y1="2" y2="6"/><line x1="3" x2="21" y1="10" y2="10"/></svg>
+          <div className="max-w-md w-full space-y-4 mb-10">
+            {/* ======================= PASO 1: SERVICIO ======================= */}
+            <section ref={paso1Ref} className="entrar scroll-mt-4 tarjeta-vidrio p-5 rounded-3xl" style={{ '--i': 2 } as React.CSSProperties}>
+              <div className="flex items-center gap-2.5 mb-4">
+                <NumeroPaso n={1} activo={!servicio} />
+                <h2 className="text-sm font-bold text-zinc-200 uppercase tracking-wider">¿Qué te vas a hacer?</h2>
               </div>
-            </div>
 
-            {/* 👇 ESTE ES EL MENSAJE ELEGANTE PARA EL DÍA BLOQUEADO */}
-            {isDiaBloqueado ? (
-              <div className="mt-4 p-6 rounded-xl bg-zinc-950/40 border border-zinc-800 text-center animate-in zoom-in-95 duration-300">
-                 <div className="w-12 h-12 bg-zinc-900 rounded-full flex items-center justify-center mx-auto mb-4 border border-zinc-800 shadow-inner">
-                   <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-zinc-400"><rect width="18" height="18" x="3" y="4" rx="2" ry="2"/><line x1="16" x2="16" y1="2" y2="6"/><line x1="8" x2="8" y1="2" y2="6"/><line x1="3" x2="21" y1="10" y2="10"/><line x1="10" x2="14" y1="14" y2="18"/><line x1="14" x2="10" y1="14" y2="18"/></svg>
-                 </div>
-                 <h3 className="text-base font-bold text-white mb-2 tracking-wide">Fecha no disponible</h3>
-                 <p className="text-zinc-400 text-sm leading-relaxed">
-                   Estimado cliente, este día nos encontraremos fuera de servicio. Te invitamos a seleccionar una fecha diferente en el calendario para agendar tu corte. ¡Agradecemos tu preferencia!
-                 </p>
-              </div>
-            ) : (
-              <>
-                <div className="flex justify-between items-center mb-4 px-1">
-                  <h2 className="text-sm font-bold text-zinc-300 uppercase tracking-wider">Horarios Disponibles</h2>
-                  {loading && <span className="text-xs text-red-400/80 animate-pulse font-medium">Cargando...</span>}
+              {servicio ? (
+                <div className="entrar-zoom flex items-center gap-3 p-2 pr-3 rounded-2xl bg-zinc-950/60 border border-red-500/20">
+                  {servicio.fotos[0] ? (
+                    <img src={servicio.fotos[0]} alt="" className="w-14 h-14 rounded-xl object-cover flex-shrink-0" />
+                  ) : (
+                    <span className="w-14 h-14 rounded-xl bg-zinc-800 text-zinc-300 flex items-center justify-center flex-shrink-0"><IconoServicio tipo={servicio.icono} className="w-7 h-7" /></span>
+                  )}
+                  <div className="flex-1 min-w-0">
+                    <p className="text-white font-bold leading-tight">{servicio.nombre}</p>
+                    <p className="text-xs text-zinc-400 mt-0.5">{formatearDuracion(servicio.duracion)} · {formatearPrecio(servicio.precio)}</p>
+                  </div>
+                  <button type="button" onClick={cambiarServicio} className="text-xs font-bold text-red-400 hover:text-red-300 px-3 py-2 rounded-lg hover:bg-zinc-800 transition-colors">Cambiar</button>
                 </div>
-                <div className="grid grid-cols-3 gap-3 mb-4">
-                  {allTimes.map((time) => {
-                    const isReserved = reservedSlots.includes(time);
-                    const esNocturno = isHorarioNocturno(time);
-
+              ) : (
+                <div className="space-y-5">
+                  {CATEGORIAS.map(cat => {
+                    const lista = SERVICIOS.filter(s => s.categoria === cat.id);
+                    const conFoto = lista.filter(s => s.fotos.length > 0);
+                    const sinFoto = lista.filter(s => s.fotos.length === 0);
+                    if (lista.length === 0) return null;
                     return (
-                      <button key={time} disabled={isReserved || loading} onClick={() => setSelectedSlot(time)} 
-                      className={`
-                        py-3 px-1 rounded-xl text-sm font-bold transition-all duration-300 border relative touch-manipulation overflow-hidden group 
-                        ${isReserved 
-                          ? 'bg-zinc-950/30 text-zinc-600 border-transparent cursor-not-allowed decoration-zinc-700' 
-                          : esNocturno 
-                            ? 'bg-amber-900/10 text-amber-100/90 border-amber-700/30 hover:bg-amber-800/40 hover:border-amber-500/50 hover:text-white active:scale-95 shadow-[0_0_10px_rgba(245,158,11,0.05)]' 
-                            : 'bg-zinc-800/50 text-gray-200 border-zinc-700/50 hover:bg-zinc-700/80 hover:border-red-900/30 hover:text-white active:scale-95'
-                        }`}>
-                        <span className="relative z-10">{time}</span>
-                        {isReserved && <div className="absolute inset-0 flex items-center justify-center z-0 bg-zinc-950/40"><div className="w-[120%] h-px bg-zinc-700/80 rotate-[-20deg]"></div></div>}
-                        {!isReserved && esNocturno && <div className="absolute top-1 right-1 w-1 h-1 bg-amber-500 rounded-full animate-pulse opacity-50"></div>}
+                      <div key={cat.id}>
+                        <p className="flex items-center gap-2 text-[11px] font-bold text-zinc-400 uppercase tracking-[0.2em] mb-2.5 ml-1"><span className="w-3 h-px bg-red-500" />{cat.titulo}</p>
+                        {conFoto.length > 0 && (
+                          <div className="grid grid-cols-2 gap-3">
+                            {conFoto.map((s, i) => tarjetaFoto(s, i))}
+                          </div>
+                        )}
+                        {sinFoto.length > 0 && (
+                          <div className={`space-y-2 ${conFoto.length > 0 ? 'mt-3' : ''}`}>
+                            {sinFoto.map((s, i) => filaServicio(s, conFoto.length + i))}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </section>
+
+            {/* ======================= PASO 2: DÍA Y HORA ======================= */}
+            {servicio && (
+              <section ref={paso2Ref} className="entrar scroll-mt-4 tarjeta-vidrio p-5 rounded-3xl">
+                <div className="flex items-center gap-2.5 mb-4">
+                  <NumeroPaso n={2} activo />
+                  <h2 className="text-sm font-bold text-zinc-200 uppercase tracking-wider">Elige día y hora</h2>
+                </div>
+
+                {/* Barra de días */}
+                <div className="-mx-5 px-5 flex gap-2 overflow-x-auto pb-2 snap-x [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                  {dias.map((d, i) => {
+                    const bloqueado = FECHAS_BLOQUEADAS.includes(d);
+                    const activo = d === date;
+                    const etiqueta = d === hoy ? 'Hoy' : d === sumarDias(hoy, 1) ? 'Mañana' : DIAS_CORTOS[diaDeSemana(d)];
+                    const [, mes, dia] = d.split('-');
+                    return (
+                      <button key={d + i} type="button" disabled={bloqueado} onClick={() => { setDate(d); setHoraSel(null); }}
+                        className={`snap-start flex-shrink-0 w-[4.25rem] py-2.5 rounded-xl border text-center transition-all touch-manipulation
+                          ${activo ? 'bg-red-600 border-red-500 text-white shadow-lg shadow-red-900/30'
+                            : bloqueado ? 'bg-zinc-950/30 border-zinc-900 text-zinc-700 cursor-not-allowed line-through'
+                              : 'bg-zinc-950/50 border-zinc-800 text-zinc-300 hover:border-zinc-600'}`}>
+                        <span className={`block text-[10px] font-bold uppercase ${activo ? 'text-red-100' : 'text-zinc-500'}`}>{etiqueta}</span>
+                        <span className="block text-lg font-black leading-tight">{Number(dia)}</span>
+                        <span className={`block text-[10px] ${activo ? 'text-red-100' : 'text-zinc-500'}`}>{MESES_CORTOS[Number(mes) - 1]}</span>
                       </button>
                     );
                   })}
                 </div>
-              </>
+
+                {!FECHA_UNICA && (
+                  <label className="flex items-center justify-end gap-2 text-[11px] text-zinc-500 mt-1 mb-4">
+                    ¿Otra fecha?
+                    <input type="date" value={date} min={hoy}
+                      onChange={(e) => { if (e.target.value) { setDate(e.target.value); setHoraSel(null); } }}
+                      className="bg-zinc-950/50 border border-zinc-800 text-zinc-300 rounded-lg px-2 py-1 text-xs outline-none focus:border-red-700/80 [color-scheme:dark]" />
+                  </label>
+                )}
+
+                <p className="text-sm text-zinc-300 font-semibold mb-3">{formatearFechaLarga(date)}</p>
+
+                {isDiaBloqueado ? (
+                  <div className="entrar-zoom p-6 rounded-xl bg-zinc-950/40 border border-zinc-800 text-center">
+                    <h3 className="text-base font-bold text-white mb-2 tracking-wide">Fecha no disponible</h3>
+                    {motivos[date] && <p className="text-red-300 text-sm font-semibold mb-2">{motivos[date]}</p>}
+                    <p className="text-zinc-400 text-sm leading-relaxed">
+                      Estimado cliente, este día nos encontraremos fuera de servicio. Te invitamos a seleccionar una fecha diferente para agendar tu corte. ¡Agradecemos tu preferencia!
+                    </p>
+                  </div>
+                ) : loading ? (
+                  <div className="py-10 text-center text-sm text-red-400/80 animate-pulse font-medium">Buscando horarios...</div>
+                ) : grupos.length === 0 ? (
+                  <div className="p-6 rounded-xl bg-zinc-950/40 border border-zinc-800 text-center">
+                    <h3 className="text-base font-bold text-white mb-2">Sin horarios este día</h3>
+                    <p className="text-zinc-400 text-sm leading-relaxed mb-4">
+                      Ya no queda espacio para un servicio de {formatearDuracion(servicio.duracion)} {date === hoy ? 'hoy' : 'en esta fecha'}.
+                    </p>
+                    {!FECHA_UNICA && (
+                      <button type="button" onClick={() => { setDate(sumarDias(date, 1)); setHoraSel(null); }}
+                        className="text-sm font-bold text-white bg-zinc-800 hover:bg-zinc-700 px-4 py-2 rounded-lg transition-colors">Ver el día siguiente →</button>
+                    )}
+                  </div>
+                ) : (
+                  <div key={date} className="space-y-4">
+                    {grupos.map((g, i) => (
+                      <div key={g.titulo} className="entrar" style={{ '--i': i } as React.CSSProperties}>
+                        <div className="flex items-center gap-2 mb-2 ml-1">
+                          <p className={`text-[11px] font-bold uppercase tracking-[0.2em] ${g.noche ? 'text-amber-500/90' : 'text-zinc-500'}`}>{g.titulo}</p>
+                          {g.noche && <span className="flex items-center gap-1 text-[10px] text-amber-400/80"><IconoLuna className="w-3 h-3" /> con recargo</span>}
+                        </div>
+                        <div className="grid grid-cols-3 gap-2">
+                          {g.horas.map(h => (
+                            <button key={h} type="button" onClick={() => setHoraSel(h)}
+                              className={`py-3 rounded-xl text-sm font-bold border transition-all active:scale-95 touch-manipulation
+                                ${g.noche
+                                  ? 'bg-amber-900/10 text-amber-100/90 border-amber-700/30 hover:bg-amber-800/40 hover:border-amber-500/50'
+                                  : 'bg-zinc-950/40 text-gray-200 border-white/5 hover:bg-red-600/15 hover:border-red-500/50 hover:text-white'}`}>
+                              {aTextoBonito(h)}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    ))}
+                    <p className="text-[11px] text-zinc-500 text-center pt-1">
+                      Solo ves las horas en las que cabe tu {servicio.nombre.toLowerCase()} ({formatearDuracion(servicio.duracion)}).
+                    </p>
+                  </div>
+                )}
+              </section>
             )}
           </div>
         )}
 
-        <div className="w-full max-w-xs flex flex-col items-center mb-8 animate-in fade-in delay-300 duration-700">
+        <div className="entrar w-full max-w-xs flex flex-col items-center mb-8" style={{ '--i': 4 } as React.CSSProperties}>
           <div className="flex items-center w-full gap-4 mb-5 opacity-60">
-             <div className="h-px bg-gradient-to-r from-transparent via-zinc-500 to-transparent flex-1"></div>
-             <span className="text-[10px] text-zinc-400 font-bold tracking-[0.3em] uppercase whitespace-nowrap">Síguenos</span>
-             <div className="h-px bg-gradient-to-r from-transparent via-zinc-500 to-transparent flex-1"></div>
+            <div className="h-px bg-gradient-to-r from-transparent via-zinc-500 to-transparent flex-1"></div>
+            <span className="text-[10px] text-zinc-400 font-bold tracking-[0.3em] uppercase whitespace-nowrap">Síguenos</span>
+            <div className="h-px bg-gradient-to-r from-transparent via-zinc-500 to-transparent flex-1"></div>
           </div>
           <div className="flex gap-8 p-4 bg-zinc-900/30 rounded-full backdrop-blur-sm border border-white/5 shadow-lg">
-            <a href="https://www.facebook.com/share/1C43CofA7q/?mibextid=wwXIfr" target="_blank" rel="noopener noreferrer" className="text-zinc-400 hover:text-blue-400 transition-all transform hover:scale-110 hover:-translate-y-1 duration-300"><svg xmlns="http://www.w3.org/2000/svg" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z"/></svg></a>
-            <a href="https://www.instagram.com/josue_del_cid_?igsh=MW91Y2V6bzYzbDJ6OQ%3D%3D&utm_source=qr" target="_blank" rel="noopener noreferrer" className="text-zinc-400 hover:text-pink-400 transition-all transform hover:scale-110 hover:-translate-y-1 duration-300"><svg xmlns="http://www.w3.org/2000/svg" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect width="20" height="20" x="2" y="2" rx="5" ry="5"/><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"/><line x1="17.5" x2="17.51" y1="6.5" y2="6.5"/></svg></a>
-            <a href="https://www.tiktok.com/@josue_barber_502" target="_blank" rel="noopener noreferrer" className="text-zinc-400 hover:text-white transition-all transform hover:scale-110 hover:-translate-y-1 duration-300"><svg xmlns="http://www.w3.org/2000/svg" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 12a4 4 0 1 0 4 4V4a5 5 0 0 0 5 5"/></svg></a>
+            <a href="https://www.facebook.com/share/1C43CofA7q/?mibextid=wwXIfr" target="_blank" rel="noopener noreferrer" className="text-zinc-400 hover:text-blue-400 transition-all transform hover:scale-110 hover:-translate-y-1 duration-300"><svg xmlns="http://www.w3.org/2000/svg" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z" /></svg></a>
+            <a href="https://www.instagram.com/josue_del_cid_?igsh=MW91Y2V6bzYzbDJ6OQ%3D%3D&utm_source=qr" target="_blank" rel="noopener noreferrer" className="text-zinc-400 hover:text-pink-400 transition-all transform hover:scale-110 hover:-translate-y-1 duration-300"><svg xmlns="http://www.w3.org/2000/svg" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect width="20" height="20" x="2" y="2" rx="5" ry="5" /><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z" /><line x1="17.5" x2="17.51" y1="6.5" y2="6.5" /></svg></a>
+            <a href="https://www.tiktok.com/@josue_barber_502" target="_blank" rel="noopener noreferrer" className="text-zinc-400 hover:text-white transition-all transform hover:scale-110 hover:-translate-y-1 duration-300"><svg xmlns="http://www.w3.org/2000/svg" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 12a4 4 0 1 0 4 4V4a5 5 0 0 0 5 5" /></svg></a>
           </div>
         </div>
 
         {/* PIE DE PÁGINA */}
-        <p className="text-xs text-zinc-500/80 mb-8 text-center leading-relaxed font-medium tracking-wide animate-in fade-in delay-500 duration-700">
+        <p className="entrar text-xs text-zinc-500/80 mb-8 text-center leading-relaxed font-medium tracking-wide" style={{ '--i': 5 } as React.CSSProperties}>
           Horario de Almuerzo: 1:00 PM - 2:00 PM
-          <br/>
-          <span className="opacity-70">Cerramos a medianoche (Domingos hasta las 5:00 PM).</span>
+          <br />
+          <span className="opacity-70">Cerramos a medianoche (Domingos hasta las 5:30 PM).</span>
+          <br />
+          <a href="/admin" className="inline-block mt-4 text-[10px] text-zinc-700 hover:text-zinc-500 transition-colors">Admin</a>
         </p>
       </div>
 
-      {selectedSlot && (
-        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-4 bg-black/60 backdrop-blur-md animate-in fade-in duration-300">
-          <div className="w-full max-w-sm bg-zinc-900/95 border border-zinc-700/50 rounded-2xl p-6 shadow-2xl relative animate-in slide-in-from-bottom-10 sm:zoom-in-95 duration-300 backdrop-blur-xl" onClick={(e) => e.stopPropagation()}>
-            <button onClick={cerrarModal} className="absolute top-4 right-4 text-zinc-500 hover:text-white p-2 bg-zinc-800/50 rounded-full transition-colors hover:bg-zinc-700"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
-            
-            <h3 className="text-xl font-bold text-white mb-1 tracking-tight">Confirma tu cita</h3>
-            <p className="text-zinc-400 text-sm mb-5">Reservando para las <span className="text-red-500 font-black text-base ml-1">{selectedSlot}</span></p>
+      {/* ======================= GALERÍA DE FOTOS ======================= */}
+      {galeria && (
+        <div className="aparecer fixed inset-0 z-50 flex flex-col items-center justify-center p-4 bg-black/90 backdrop-blur-md" onClick={() => setGaleria(null)}>
+          <div className="entrar-zoom w-full max-w-sm" onClick={(e) => e.stopPropagation()}>
+            <div className="relative rounded-2xl overflow-hidden bg-zinc-900">
+              <img src={galeria.servicio.fotos[galeria.idx]} alt={galeria.servicio.nombre} className="w-full aspect-[4/5] object-cover" />
+              <button type="button" onClick={() => setGaleria(null)} aria-label="Cerrar" className="absolute top-3 right-3 w-9 h-9 rounded-full bg-black/60 text-white flex items-center justify-center">
+                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M18 6 6 18" /><path d="m6 6 12 12" /></svg>
+              </button>
+              {galeria.servicio.fotos.length > 1 && (
+                <>
+                  <button type="button" aria-label="Anterior" onClick={() => setGaleria(g => g && { ...g, idx: (g.idx - 1 + g.servicio.fotos.length) % g.servicio.fotos.length })} className="absolute left-2 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-black/60 text-white text-xl">‹</button>
+                  <button type="button" aria-label="Siguiente" onClick={() => setGaleria(g => g && { ...g, idx: (g.idx + 1) % g.servicio.fotos.length })} className="absolute right-2 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-black/60 text-white text-xl">›</button>
+                  <div className="absolute bottom-3 inset-x-0 flex justify-center gap-1.5">
+                    {galeria.servicio.fotos.map((_, i) => <span key={i} className={`w-1.5 h-1.5 rounded-full ${i === galeria.idx ? 'bg-white' : 'bg-white/40'}`} />)}
+                  </div>
+                </>
+              )}
+            </div>
+            <div className="flex items-center justify-between mt-4 gap-3">
+              <div>
+                <p className="text-white font-bold">{galeria.servicio.nombre}</p>
+                <p className="text-xs text-zinc-400">{formatearDuracion(galeria.servicio.duracion)} · {formatearPrecio(galeria.servicio.precio)}</p>
+              </div>
+              <button type="button" onClick={() => elegirServicio(galeria.servicio)} className="boton-brillo bg-gradient-to-r from-red-700 to-red-600 text-white font-black uppercase text-xs tracking-wider px-5 py-3 rounded-xl shadow-lg shadow-red-900/30 active:scale-95">Elegir</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ======================= PASO 3: CONFIRMAR ======================= */}
+      {servicio && horaSel != null && (
+        <div className="aparecer fixed inset-0 z-50 flex items-end sm:items-center justify-center p-4 bg-black/60 backdrop-blur-md">
+          <div className="subir-hoja w-full max-w-sm max-h-[92dvh] overflow-y-auto bg-zinc-900/95 border border-white/10 rounded-3xl p-6 shadow-2xl relative backdrop-blur-xl" onClick={(e) => e.stopPropagation()}>
+            <button onClick={cerrarModal} className="absolute top-4 right-4 text-zinc-500 hover:text-white p-2 bg-zinc-800/50 rounded-full transition-colors hover:bg-zinc-700"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M18 6 6 18" /><path d="m6 6 12 12" /></svg></button>
+
+            <div className="flex items-center gap-2.5 mb-4">
+              <NumeroPaso n={3} activo />
+              <h3 className="text-xl font-bold text-white tracking-tight">Confirma tu cita</h3>
+            </div>
+
+            {/* Resumen */}
+            <div className="rounded-xl bg-zinc-950/60 border border-zinc-800 divide-y divide-zinc-800/80 mb-5 text-sm">
+              <div className="flex justify-between gap-3 px-4 py-2.5"><span className="text-zinc-500">Servicio</span><span className="text-white font-bold text-right">{servicio.nombre}</span></div>
+              <div className="flex justify-between gap-3 px-4 py-2.5"><span className="text-zinc-500">Día</span><span className="text-white font-bold text-right">{formatearFechaLarga(date)}</span></div>
+              <div className="flex justify-between gap-3 px-4 py-2.5"><span className="text-zinc-500">Hora</span><span className="text-right"><span className="text-red-500 font-black">{aTextoBonito(horaSel)}</span><span className="block text-[11px] text-zinc-500">termina aprox. {aTextoBonito(horaSel + servicio.duracion)}</span></span></div>
+              <div className="flex justify-between gap-3 px-4 py-2.5"><span className="text-zinc-500">Precio</span><span className="text-white font-bold text-right">{formatearPrecio(servicio.precio)}{aplicaRecargo && <span className="text-amber-400"> + recargo</span>}</span></div>
+            </div>
 
             {aplicaRecargo && (
-              <div className="mb-5 p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-start gap-3 animate-in fade-in slide-in-from-bottom-2 duration-500">
-                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-amber-500 mt-0.5 flex-shrink-0"><path d="M12 2v4"/><path d="M12 18v4"/><path d="M4.93 4.93l2.83 2.83"/><path d="M16.24 16.24l2.83 2.83"/><path d="M2 12h4"/><path d="M18 12h4"/><path d="M4.93 19.07l2.83-2.83"/><path d="M16.24 7.76l2.83-2.83"/></svg>
+              <div className="mb-5 p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-start gap-3">
+                <IconoLuna className="w-5 h-5 text-amber-500 mt-0.5 flex-shrink-0" />
                 <div>
                   <p className="text-amber-400 text-[11px] font-black uppercase tracking-widest mb-1">Cargo Nocturno</p>
-                  <p className="text-amber-200/70 text-xs leading-relaxed">
-                    Las citas agendadas a partir de las 8:00 PM tienen un recargo adicional por horario especial.
-                  </p>
+                  <p className="text-amber-200/70 text-xs leading-relaxed">Las citas agendadas a partir de las 8:00 PM tienen un recargo adicional por horario especial.</p>
                 </div>
               </div>
             )}
 
-            <form onSubmit={handleBooking} className="space-y-5">
+            <form onSubmit={handleBooking} className="space-y-4">
+              <p className="text-xs text-zinc-400 leading-relaxed -mt-1">
+                Al confirmar se abrirá <b className="text-emerald-400">WhatsApp</b> con tu reserva: <b className="text-zinc-200">envía ese mensaje</b> para que {NOMBRE_BARBERO} la confirme. Si no lo envías, la hora se libera en {MINUTOS_PARA_CONFIRMAR} minutos.
+              </p>
               <div className="space-y-2 group">
                 <label className="text-xs font-bold text-zinc-500 uppercase tracking-wider group-focus-within:text-red-500/80 transition-colors ml-1">Tu Nombre</label>
-                <input type="text" placeholder="Ej: Josué del Cid" required autoFocus value={name} onChange={e => setName(e.target.value)} className="w-full bg-zinc-950/50 border border-zinc-700/50 text-white rounded-xl p-4 text-base focus:border-red-600/80 focus:ring-2 focus:ring-red-900/20 outline-none transition-all placeholder:text-zinc-600/50" />
+                <input type="text" placeholder="Ej: Josué del Cid" required autoComplete="name" value={name} onChange={e => setName(e.target.value)} className="w-full bg-zinc-950/50 border border-zinc-700/50 text-white rounded-xl p-4 text-base focus:border-red-600/80 focus:ring-2 focus:ring-red-900/20 outline-none transition-all placeholder:text-zinc-600/50" />
               </div>
               <div className="space-y-2 group">
                 <label className="text-xs font-bold text-zinc-500 uppercase tracking-wider group-focus-within:text-red-500/80 transition-colors ml-1">Tu Teléfono</label>
-                <input type="tel" placeholder="Ej: 5555-5555" required value={phone} onChange={e => setPhone(e.target.value)} className="w-full bg-zinc-950/50 border border-zinc-700/50 text-white rounded-xl p-4 text-base focus:border-red-600/80 focus:ring-2 focus:ring-red-900/20 outline-none transition-all placeholder:text-zinc-600/50" />
+                <input type="tel" inputMode="numeric" autoComplete="tel" placeholder="Ej: 5555-5555" required value={phone} onChange={e => setPhone(e.target.value)} className="w-full bg-zinc-950/50 border border-zinc-700/50 text-white rounded-xl p-4 text-base focus:border-red-600/80 focus:ring-2 focus:ring-red-900/20 outline-none transition-all placeholder:text-zinc-600/50" />
+                {phone && !telefonoValido && <p className="text-[11px] text-amber-400/90 ml-1">El número debe tener 8 dígitos.</p>}
               </div>
-              <div className="pt-3 flex gap-3">
-                <button type="button" onClick={cerrarModal} className="flex-1 py-3.5 rounded-xl font-bold text-sm text-zinc-400 hover:bg-zinc-800/80 hover:text-white transition-colors border border-transparent hover:border-zinc-700/50">Cancelar</button>
-                <button type="submit" disabled={submitting} className={`flex-[2] py-3.5 rounded-xl font-black tracking-wider uppercase text-sm transition-all active:scale-95 relative overflow-hidden group ${submitting ? 'bg-zinc-800 text-zinc-500 cursor-wait' : 'bg-gradient-to-r from-red-700 to-red-600 text-white shadow-lg shadow-red-900/30 hover:shadow-red-700/40 hover:from-red-600 hover:to-red-500'}`}>
-                  <span className="relative z-10">{submitting ? 'Confirmando...' : 'Confirmar Reserva'}</span>
+              <div className="pt-2 flex gap-3">
+                <button type="button" onClick={cerrarModal} className="flex-1 py-3.5 rounded-xl font-bold text-sm text-zinc-400 hover:bg-zinc-800/80 hover:text-white transition-colors border border-transparent hover:border-zinc-700/50">Volver</button>
+                <button type="submit" disabled={submitting} className={`flex-[2] py-3.5 rounded-xl font-black tracking-wider uppercase text-sm transition-all active:scale-95 ${submitting ? 'bg-zinc-800 text-zinc-500 cursor-wait' : 'boton-brillo bg-gradient-to-r from-red-700 to-red-600 text-white shadow-lg shadow-red-900/30 hover:from-red-600 hover:to-red-500'}`}>
+                  {submitting ? 'Confirmando...' : 'Confirmar Reserva'}
                 </button>
               </div>
             </form>

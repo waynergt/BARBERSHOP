@@ -7,7 +7,10 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "eslint .",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test:reglas": "firebase emulators:exec --only firestore,auth --project demo-jbarber 'node scripts/probar-reglas.mjs'",
+    "emuladores": "firebase emulators:start --only firestore,auth --project demo-jbarber",
+    "dev:emulador": "VITE_EMULADOR=true VITE_FIREBASE_PROJECT_ID=demo-jbarber vite --port 5174 --strictPort"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.1.18",

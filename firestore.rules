@@ -1,0 +1,129 @@
+rules_version = '2';
+
+// =====================================================================
+//  REGLAS DE SEGURIDAD DE JBARBER
+//  - admins/{uid}   → el barbero (se crea a mano en la consola de Firebase).
+//  - citas/{id}     → datos de clientes: SOLO el admin las lee/cambia.
+//                     El público solo puede CREAR una cita válida.
+//  - agenda/{fecha} → horas ocupadas sin datos personales: lectura pública.
+//                     El público solo puede AGREGAR el bloque de su propia cita nueva.
+//  - config/negocio → días libres que pone el barbero: lectura pública, solo admin escribe.
+//  - bloqueados/{tel} → números que el barbero bloqueó: no pueden reservar. Solo admin.
+//
+//  Las reservas de la web entran como 'pendiente' y su hora queda apartada solo un rato
+//  (la hora de creación la pone el SERVIDOR en agenda.pendientes). Si el barbero no la
+//  confirma en el panel, la web deja de contarla como ocupada.
+//  Subir con:  firebase deploy --only firestore:rules
+// =====================================================================
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function esAdmin() {
+      return request.auth != null
+        && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+
+    function opcionalTexto(d, campo, max) {
+      return !(campo in d) || (d[campo] is string && d[campo].size() <= max);
+    }
+
+    function citaValida(d) {
+      return d.keys().hasOnly(['clienteNombre', 'telefono', 'fecha', 'hora', 'horaFin', 'inicio',
+                               'duracion', 'servicioId', 'servicioNombre', 'precio', 'estado', 'creadoEn', 'codigo'])
+        && d.keys().hasAll(['clienteNombre', 'telefono', 'fecha', 'hora', 'inicio', 'duracion', 'estado', 'creadoEn', 'codigo'])
+        && d.clienteNombre is string && d.clienteNombre.size() >= 1 && d.clienteNombre.size() <= 60
+        && d.telefono is string && d.telefono.matches('[0-9]{8}')
+        && d.fecha is string && d.fecha.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}')
+        && d.hora is string && d.hora.size() <= 10
+        && d.inicio is int && d.inicio >= 0 && d.inicio < 1440
+        && d.duracion is int && d.duracion > 0 && d.duracion <= 240
+        && d.estado == 'pendiente'
+        && d.codigo is string && d.codigo.matches('[A-Z0-9]{4}')
+        && d.creadoEn == request.time
+        && opcionalTexto(d, 'horaFin', 10)
+        && opcionalTexto(d, 'servicioId', 40)
+        && opcionalTexto(d, 'servicioNombre', 60)
+        && (!('precio' in d) || d.precio == null || d.precio is number);
+    }
+
+    // No se puede reservar en un día libre que el barbero puso desde el panel.
+    function diaDisponible(fecha) {
+      let ruta = /databases/$(database)/documents/config/negocio;
+      return !exists(ruta) || !(fecha in get(ruta).data.get('fechas', []));
+    }
+
+    // Un número bloqueado por el barbero no puede reservar.
+    function numeroPermitido(tel) {
+      return !exists(/databases/$(database)/documents/bloqueados/$(tel));
+    }
+
+    // La cita nueva debe quedar registrada en la agenda en la MISMA transacción.
+    function bloqueEnAgenda(citaId, d) {
+      return {'id': citaId, 'inicio': d.inicio, 'fin': d.inicio + d.duracion}
+        in getAfter(/databases/$(database)/documents/agenda/$(d.fecha)).data.bloques;
+    }
+
+    // El bloque agregado debe corresponder a una cita que se está creando ahora mismo.
+    function bloqueDeCitaNueva(b, fecha) {
+      return b.keys().hasOnly(['id', 'inicio', 'fin'])
+        && b.id is string
+        && !exists(/databases/$(database)/documents/citas/$(b.id))
+        && existsAfter(/databases/$(database)/documents/citas/$(b.id))
+        && getAfter(/databases/$(database)/documents/citas/$(b.id)).data.fecha == fecha
+        && getAfter(/databases/$(database)/documents/citas/$(b.id)).data.inicio == b.inicio
+        && b.fin == b.inicio + getAfter(/databases/$(database)/documents/citas/$(b.id)).data.duracion;
+    }
+
+    // El público solo puede agregar UN bloque y no puede borrar ni cambiar los demás.
+    // Además debe registrarlo como pendiente con la hora del servidor (así vence solo).
+    function soloAgregaUnBloque(antes, pendAntes, fecha) {
+      let despues = request.resource.data.bloques;
+      let pend = request.resource.data.get('pendientes', {});
+      let agregados = despues.removeAll(antes);
+      return request.resource.data.keys().hasOnly(['bloques', 'pendientes'])
+        && despues is list
+        && pend is map
+        && despues.size() == antes.size() + 1
+        && despues.hasAll(antes)
+        && agregados.size() == 1
+        && bloqueDeCitaNueva(agregados[0], fecha)
+        && pend.diff(pendAntes).affectedKeys().hasOnly([agregados[0].id])
+        && pend.get(agregados[0].id, null) == request.time;
+    }
+
+    match /admins/{uid} {
+      allow read: if request.auth != null && request.auth.uid == uid;
+      allow write: if false;
+    }
+
+    match /citas/{citaId} {
+      allow read, update, delete: if esAdmin();
+      allow create: if esAdmin()
+        || (citaValida(request.resource.data)
+            && diaDisponible(request.resource.data.fecha)
+            && numeroPermitido(request.resource.data.telefono)
+            && bloqueEnAgenda(citaId, request.resource.data));
+    }
+
+    match /agenda/{fecha} {
+      allow read: if true;
+      allow write: if esAdmin();
+      allow create: if soloAgregaUnBloque([], {}, fecha);
+      allow update: if soloAgregaUnBloque(resource.data.bloques, resource.data.get('pendientes', {}), fecha);
+    }
+
+    match /config/negocio {
+      allow read: if true;
+      allow write: if esAdmin();
+    }
+
+    match /bloqueados/{tel} {
+      allow read, write: if esAdmin();
+    }
+
+    // Todo lo demás: cerrado.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

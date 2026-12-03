@@ -1,9 +1,31 @@
 <!doctype html>
-<html lang="en">
+<html lang="es">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/logo.png" />
+    <link rel="icon" type="image/png" href="/logo.png" />
+    <link rel="apple-touch-icon" href="/logo.png" />
+    <meta name="theme-color" content="#09090b" />
+    <meta name="description" content="Reserva tu corte en Josué Barber Shop: elige servicio, día y hora en segundos y confirma por WhatsApp." />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <script>
+      // Solo en el panel: se vuelve "app instalable" (manifest + ícono) y se guarda el aviso de instalación.
+      if (location.pathname.startsWith('/admin')) {
+        var h = document.head;
+        var add = function (tag, attrs) { var e = document.createElement(tag); for (var k in attrs) e.setAttribute(k, attrs[k]); h.appendChild(e); };
+        add('link', { rel: 'manifest', href: '/admin.webmanifest' });
+        h.querySelectorAll('link[rel="apple-touch-icon"]').forEach(function (e) { e.remove(); });
+        add('link', { rel: 'apple-touch-icon', href: '/icons/panel-180.png' });
+        add('meta', { name: 'apple-mobile-web-app-capable', content: 'yes' });
+        add('meta', { name: 'mobile-web-app-capable', content: 'yes' });
+        add('meta', { name: 'apple-mobile-web-app-title', content: 'JBarber Panel' });
+        add('meta', { name: 'apple-mobile-web-app-status-bar-style', content: 'black-translucent' });
+        window.addEventListener('beforeinstallprompt', function (e) {
+          e.preventDefault();
+          window.__avisoInstalar = e;
+          window.dispatchEvent(new Event('app-instalable'));
+        });
+      }
+    </script>
     <title>Josué Barber Shop</title>
   </head>
   <body>
