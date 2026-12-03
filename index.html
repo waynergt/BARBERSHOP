@@ -8,6 +8,15 @@
     <meta name="description" content="Reserva tu corte en Josué Barber Shop: elige servicio, día y hora en segundos y confirma por WhatsApp." />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <script>
+      // Tema de la página (oscuro/claro) antes de pintar, para que no parpadee.
+      // Sigue el modo del celular, salvo que el cliente haya elegido uno con el botón.
+      (function () {
+        var t = null;
+        try { t = localStorage.getItem('jb-tema'); } catch (e) {}
+        if (t !== 'claro' && t !== 'oscuro') t = matchMedia('(prefers-color-scheme: light)').matches ? 'claro' : 'oscuro';
+        document.documentElement.setAttribute('data-tema', t);
+        if (t === 'claro' && !location.pathname.startsWith('/admin')) document.querySelector('meta[name="theme-color"]').setAttribute('content', '#f4efea');
+      })();
       // Solo en el panel: se vuelve "app instalable" (manifest + ícono) y se guarda el aviso de instalación.
       if (location.pathname.startsWith('/admin')) {
         var h = document.head;

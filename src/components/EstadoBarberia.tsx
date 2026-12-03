@@ -41,7 +41,7 @@ export default function EstadoBarberia({ bloquesHoy, className = '' }: { bloques
   const e = ESTILOS[estado.tono];
 
   return (
-    <div role="status" className={`inline-flex items-center gap-3 pl-3 pr-4 py-2 rounded-2xl border backdrop-blur text-left ${e.caja} ${className}`}>
+    <div role="status" className={`inline-flex items-center gap-3 pl-3 pr-4 py-2 rounded-2xl border backdrop-blur-xl text-left shadow-[inset_0_1px_1px_rgb(255_255_255/0.15)] ${e.caja} ${className}`}>
       <span className={e.poste} aria-hidden="true" />
       <span className="leading-tight">
         <span className={`block text-[13px] font-black tracking-wide ${e.titulo}`}>{estado.titulo}</span>
