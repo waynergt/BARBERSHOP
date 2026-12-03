@@ -71,7 +71,7 @@ const citas = [
   { dia: -8, inicio: 15 * 60, s: 0, n: 3, asistio: false },
   // reservas de la web por confirmar: una recién hecha y otras que vencieron sin WhatsApp
   { dia: 2, inicio: 11 * 60, s: 1, n: 2, pendiente: 6, codigo: "K7QM" },
-  { dia: 1, inicio: 12 * 60, s: 0, n: 3, pendiente: 50, codigo: "P4RT" },
+  { dia: 1, inicio: 12 * 60, s: 0, n: 3, pendiente: 150, codigo: "P4RT" },
   { dia: -2, inicio: 9 * 60, s: 0, n: 3, pendiente: 60 * 24 * 2, codigo: "ZX9W" },
 ].filter(c => c.inicio >= 0 && c.inicio < 24 * 60);
 

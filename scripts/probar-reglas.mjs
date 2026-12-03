@@ -26,9 +26,9 @@ const debeFallar = async (p) => {
   throw new Error("Se permitió algo que debía bloquearse");
 };
 
-// Igual que crearCita() de src/services/citas.ts: la web reserva "pendiente" (vence en 30 min),
+// Igual que crearCita() de src/services/citas.ts: la web reserva "pendiente" (vence en 2 horas),
 // el panel (origen: "panel") reserva ya confirmada.
-const MS_CONFIRMAR = 30 * 60_000;
+const MS_CONFIRMAR = 120 * 60_000;
 const vigentes = (d) => (d?.bloques ?? []).filter(b => {
   const t = d?.pendientes?.[b.id];
   return !t || t.toMillis() + MS_CONFIRMAR > Date.now();

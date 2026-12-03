@@ -14,7 +14,7 @@ import InstalarApp from './admin/InstalarApp';
 import { toast } from 'sonner';
 import logoImg from '../assets/logo.png';
 import EstadoBarberia from './EstadoBarberia';
-import { NOMBRE_BARBERO, MINUTOS_PARA_CONFIRMAR } from '../data/negocio';
+import { NOMBRE_BARBERO, TIEMPO_PARA_CONFIRMAR, textoMinutos } from '../data/negocio';
 import { VERSION, FECHA_VERSION, CREDITOS, enlaceCreditos } from '../data/version';
 import { fechaLocal, sumarDias, formatearFechaLarga, aTextoBonito, type Bloque } from '../utils/horarios';
 import { formatearPrecio, formatearDuracion } from '../data/servicios';
@@ -412,7 +412,7 @@ export default function AdminDashboard({ onLogout }: { onLogout?: () => void }) 
             <h3 className={`font-bold truncate ${cancelada ? 'text-zinc-500 line-through' : 'text-white'}`}>{cita.clienteNombre}</h3>
             {ahoraEnSilla && <span className="text-[9px] font-black uppercase tracking-wider text-white bg-red-600 px-2 py-0.5 rounded-full">En la silla</span>}
             {estado === 'cancelada' && <span className="text-[9px] font-black uppercase tracking-wider text-red-400 border border-red-900/50 bg-red-950/40 px-2 py-0.5 rounded-full">Cancelada</span>}
-            {estado === 'pendiente' && <span className="text-[9px] font-black uppercase tracking-wider text-amber-200 bg-amber-500/20 border border-amber-500/40 px-2 py-0.5 rounded-full" title={`Si no la confirmas, la hora se libera en ${minVence} min`}>Por confirmar · {minVence} min</span>}
+            {estado === 'pendiente' && <span className="text-[9px] font-black uppercase tracking-wider text-amber-200 bg-amber-500/20 border border-amber-500/40 px-2 py-0.5 rounded-full" title={`Si no la confirmas, la hora se libera en ${textoMinutos(minVence)}`}>Por confirmar · {textoMinutos(minVence)}</span>}
             {estado === 'vencida' && <span className="text-[9px] font-black uppercase tracking-wider text-zinc-400 border border-zinc-700 px-2 py-0.5 rounded-full" title="Nadie la confirmó a tiempo y la hora se liberó">No confirmó</span>}
             {cita.codigo && <span className="font-mono text-[10px] font-bold text-zinc-200 bg-zinc-800/80 border border-white/10 px-1.5 py-0.5 rounded-md" title="Código que viene en su WhatsApp">#{cita.codigo}</span>}
             {cita.telefono && bloqueados.has(cita.telefono) && <span className="text-[9px] font-black uppercase tracking-wider text-red-300 bg-red-950/60 border border-red-800/60 px-2 py-0.5 rounded-full" title="Este número no puede reservar en la web">⛔ Bloqueado</span>}
@@ -621,7 +621,7 @@ export default function AdminDashboard({ onLogout }: { onLogout?: () => void }) 
                   </h2>
                 </div>
                 <p className="text-[11px] text-amber-200/70 px-1 mt-1 mb-3">
-                  Confírmala cuando te llegue su WhatsApp con el mismo código. Si no, la hora se libera sola a los {MINUTOS_PARA_CONFIRMAR} min.
+                  Confírmala cuando te llegue su WhatsApp con el mismo código. Si no, la hora se libera sola a las {TIEMPO_PARA_CONFIRMAR}.
                 </p>
                 <div className="space-y-3">
                   {porConfirmar.map(c => (

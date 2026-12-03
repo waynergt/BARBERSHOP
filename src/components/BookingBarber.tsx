@@ -6,7 +6,7 @@ import FondoBarberia from './FondoBarberia';
 import { useTema, cambiarTema } from '../hooks/useTema';
 import EstadoBarberia from './EstadoBarberia';
 import { useDiasLibres } from '../hooks/useDiasLibres';
-import { MINUTOS_PARA_CONFIRMAR, NOMBRE_BARBERO, esNavidad } from '../data/negocio';
+import { TIEMPO_PARA_CONFIRMAR, NOMBRE_BARBERO, esNavidad } from '../data/negocio';
 import { Nieve, SaludoNavidad } from './Navidad';
 import { VERSION, FECHA_VERSION, CREDITOS, enlaceCreditos } from '../data/version';
 import {
@@ -583,7 +583,7 @@ export default function BookingBarber() {
 
             <form onSubmit={handleBooking} className="space-y-4">
               <p className="text-xs text-zinc-400 leading-relaxed -mt-1">
-                Al confirmar se abrirá <b className="text-emerald-400">WhatsApp</b> con tu reserva: <b className="text-zinc-200">envía ese mensaje</b> para que {NOMBRE_BARBERO} la confirme. Si no lo envías, la hora se libera en {MINUTOS_PARA_CONFIRMAR} minutos.
+                Al confirmar se abrirá <b className="text-emerald-400">WhatsApp</b> con tu reserva: <b className="text-zinc-200">envía ese mensaje</b> para que {NOMBRE_BARBERO} la confirme. Si no lo envías, la hora se libera en {TIEMPO_PARA_CONFIRMAR}.
               </p>
               <div className="space-y-2 group">
                 <label className="text-xs font-bold text-zinc-500 uppercase tracking-wider group-focus-within:text-red-500/80 transition-colors ml-1">Tu Nombre</label>
