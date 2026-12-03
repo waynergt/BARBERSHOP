@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { onAuthStateChanged, signOut, type User } from 'firebase/auth';
 import { auth } from '../firebase/auth';
 import Login from './Login';
+import { borrarCachePanel } from '../services/cachePanel';
 import AdminDashboard from './AdminDashboard';
 
 export default function AdminApp() {
@@ -16,5 +17,6 @@ export default function AdminApp() {
   }
   if (!user) return <Login />;
 
-  return <AdminDashboard onLogout={() => signOut(auth)} />;
+  // Al salir se borra la copia de las citas guardada en este dispositivo
+  return <AdminDashboard onLogout={() => { borrarCachePanel(); signOut(auth); }} />;
 }

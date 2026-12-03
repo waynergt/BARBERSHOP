@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  obtenerCitas, obtenerCitasNuevas, cancelarCita, sincronizarAgenda, bloqueDeCita, marcarAsistencia, confirmarCita,
+  obtenerCitas, obtenerCitasCambiadas, obtenerCitasDeTelefono, cancelarCita, sincronizarAgenda, bloqueDeCita, marcarAsistencia, confirmarCita,
   estadoDeCita, venceEn, type Cita,
 } from '../services/citas';
 import { obtenerBloqueados, bloquearNumero, type NumeroBloqueado } from '../services/bloqueados';
+import { leerCachePanel, guardarCachePanel, agendaRevisadaHoy, marcarAgendaRevisada } from '../services/cachePanel';
 import NumerosBloqueados from './admin/NumerosBloqueados';
 import NuevaCita from './admin/NuevaCita';
 import DiasLibres from './admin/DiasLibres';
@@ -17,13 +18,25 @@ import { VERSION, FECHA_VERSION, CREDITOS, enlaceCreditos } from '../data/versio
 import { fechaLocal, sumarDias, formatearFechaLarga, aTextoBonito, type Bloque } from '../utils/horarios';
 import { formatearPrecio, formatearDuracion } from '../data/servicios';
 
-// El panel carga por defecto solo los últimos días (más rápido y gasta menos lecturas
-// del plan gratis de Firebase: cada cita descargada es una lectura); el resto con "Cargar todo".
+// AHORRO DE LECTURAS (plan gratis de Firebase: 50,000 al día, cada cita descargada = 1 lectura)
+//  - El panel guarda las citas en el dispositivo y al abrir solo pide las nuevas o cambiadas.
+//  - Solo se miran los últimos días; el historial de un cliente se trae al buscar su número.
+//  - Cada pocos días se vuelve a descargar todo, por si algo se quedó sin actualizar.
 const DIAS_HISTORIAL = 30;
+const DIAS_ENTRE_DESCARGAS_COMPLETAS = 3;
 
-/** La fecha de creación más reciente: desde ahí se piden solo las citas nuevas. */
-const marcaMasNueva = (lista: Cita[]) =>
-  lista.reduce<Cita['creadoEn']>((m, c) => (c.creadoEn && (!m || c.creadoEn.toMillis() > m.toMillis()) ? c.creadoEn : m), undefined);
+/** La marca de tiempo más reciente (creación o último cambio): desde ahí se pide solo lo que cambió. */
+const marcaMasNueva = (lista: Cita[], anterior?: Cita['creadoEn']) =>
+  lista.reduce<Cita['creadoEn']>((m, c) => {
+    for (const t of [c.creadoEn, c.actualizadoEn]) if (t && (!m || t.toMillis() > m.toMillis())) m = t;
+    return m;
+  }, anterior);
+
+/** Junta citas por id (las de `nuevas` reemplazan a las anteriores). */
+const juntar = (antes: Cita[], nuevas: Cita[]) => {
+  const ids = new Set(nuevas.map(c => c.id));
+  return ordenarCitas([...antes.filter(c => !ids.has(c.id)), ...nuevas]);
+};
 
 // ---------------------------------------------------------------------
 // Ayudantes
@@ -109,7 +122,8 @@ export default function AdminDashboard({ onLogout }: { onLogout?: () => void }) 
   const [numerosBloqueados, setNumerosBloqueados] = useState<NumeroBloqueado[] | null>(null);
   const ultimaCarga = useRef(0);
   const marca = useRef<Cita['creadoEn']>(undefined);
-  const agendaRevisada = useRef(false);
+  const descargaCompleta = useRef(0);
+  const telefonosBuscados = useRef(new Set<string>());
 
   const cargarBloqueados = useCallback(() => {
     obtenerBloqueados().then(setNumerosBloqueados).catch(() => setNumerosBloqueados([]));
@@ -122,22 +136,39 @@ export default function AdminDashboard({ onLogout }: { onLogout?: () => void }) 
     return () => clearInterval(id);
   }, []);
 
+  // Mantiene al día la agenda pública (horas ocupadas) a partir de las citas reales.
+  // Una vez al día por dispositivo basta: reservar, confirmar y cancelar ya la actualizan solos.
+  const revisarAgenda = (data: Cita[], hoy: string) => {
+    if (agendaRevisadaHoy(hoy)) return;
+    marcarAgendaRevisada(hoy);
+    sincronizarAgenda(data, hoy).catch(e => console.error("No se pudo sincronizar la agenda", e));
+  };
+
   const cargarCitas = useCallback(async (todo = historialCompleto) => {
-    setLoading(true);
     ultimaCarga.current = Date.now();
     const hoy = fechaLocal();
+    const desde = sumarDias(hoy, -DIAS_HISTORIAL);
+    const cache = todo ? null : leerCachePanel();
+    const usarCache = !!cache && Date.now() - cache.completa < DIAS_ENTRE_DESCARGAS_COMPLETAS * 86_400_000;
+    // Con copia guardada se muestran al instante y luego se pide solo lo que cambió
+    if (usarCache) { setCitas(ordenarCitas(cache.citas)); setLoading(false); }
+    else setLoading(true);
     try {
-      const data = await obtenerCitas(todo ? undefined : sumarDias(hoy, -DIAS_HISTORIAL));
-      setCitas(ordenarCitas(data));
-      marca.current = marcaMasNueva(data);
+      let data: Cita[];
+      if (usarCache) {
+        const cambios = await obtenerCitasCambiadas(cache.marca);
+        data = juntar(cache.citas.filter(c => c.fecha >= desde), cambios);
+        marca.current = marcaMasNueva(cambios, cache.marca);
+        descargaCompleta.current = cache.completa;
+      } else {
+        data = ordenarCitas(await obtenerCitas(todo ? undefined : desde));
+        marca.current = marcaMasNueva(data);
+        descargaCompleta.current = Date.now();
+      }
+      setCitas(prev => juntar(prev.filter(c => c.fecha < desde), data)); // conserva historial de clientes ya buscados
       setSinPermiso(false);
       setAhora(new Date());
-      // Mantiene al día la agenda pública (horas ocupadas) a partir de las citas reales.
-      // Una vez por sesión basta: confirmar/cancelar ya actualizan la agenda por su cuenta.
-      if (!agendaRevisada.current) {
-        agendaRevisada.current = true;
-        sincronizarAgenda(data, hoy).catch(e => console.error("No se pudo sincronizar la agenda", e));
-      }
+      revisarAgenda(data, hoy);
     } catch (e) {
       if ((e as { code?: string }).code === 'permission-denied') setSinPermiso(true);
       else toast.error("Error al cargar la lista");
@@ -148,22 +179,29 @@ export default function AdminDashboard({ onLogout }: { onLogout?: () => void }) 
 
   useEffect(() => { cargarCitas(); }, [cargarCitas]);
 
-  // Trae SOLO las citas creadas desde la última carga (pocas lecturas), en vez de todas otra vez
+  // Trae SOLO las citas nuevas o cambiadas desde la última vez (pocas lecturas), en vez de todas otra vez
   const traerNuevas = useCallback(async () => {
     if (!marca.current) return cargarCitas();
     ultimaCarga.current = Date.now();
+    setLoading(true);
     try {
-      const nuevas = await obtenerCitasNuevas(marca.current);
-      if (nuevas.length) {
-        const ids = new Set(nuevas.map(c => c.id));
-        setCitas(prev => ordenarCitas([...prev.filter(c => !ids.has(c.id)), ...nuevas]));
-        marca.current = marcaMasNueva([...nuevas, ...(marca.current ? [{ creadoEn: marca.current } as Cita] : [])]);
-      }
+      const cambios = await obtenerCitasCambiadas(marca.current);
+      if (cambios.length) setCitas(prev => juntar(prev, cambios));
+      marca.current = marcaMasNueva(cambios, marca.current);
       setAhora(new Date());
     } catch (e) {
       console.error("No se pudieron traer las citas nuevas", e);
+      toast.error("No se pudo actualizar la lista");
+    } finally {
+      setLoading(false);
     }
   }, [cargarCitas]);
+
+  // Guarda la copia en el dispositivo cada vez que cambia la lista
+  useEffect(() => {
+    if (loading || !marca.current) return;
+    guardarCachePanel(sumarDias(fechaLocal(), -DIAS_HISTORIAL), marca.current, descargaCompleta.current, citas);
+  }, [citas, loading]);
 
   // Al volver al panel (ej. desde WhatsApp) se actualiza solo, para ver las reservas nuevas
   useEffect(() => {
@@ -173,6 +211,19 @@ export default function AdminDashboard({ onLogout }: { onLogout?: () => void }) 
     document.addEventListener('visibilitychange', alVolver);
     return () => document.removeEventListener('visibilitychange', alVolver);
   }, [traerNuevas]);
+
+  // Al buscar un número completo (8 dígitos) se trae todo el historial de ese cliente, aunque sea antiguo
+  const telBuscado = busqueda.replace(/\D/g, '');
+  useEffect(() => {
+    if (telBuscado.length !== 8 || historialCompleto || telefonosBuscados.current.has(telBuscado)) return;
+    const id = setTimeout(() => {
+      telefonosBuscados.current.add(telBuscado);
+      obtenerCitasDeTelefono(telBuscado)
+        .then(lista => { if (lista.length) setCitas(prev => juntar(prev, lista)); })
+        .catch(() => telefonosBuscados.current.delete(telBuscado));
+    }, 400);
+    return () => clearTimeout(id);
+  }, [telBuscado, historialCompleto]);
 
   const hoy = fechaLocal(ahora);
   const minAhora = ahora.getHours() * 60 + ahora.getMinutes();
@@ -505,7 +556,7 @@ export default function AdminDashboard({ onLogout }: { onLogout?: () => void }) 
             </div>
           </div>
           <div className="flex items-center gap-2 flex-shrink-0">
-            <button onClick={() => cargarCitas()} disabled={loading} aria-label="Actualizar" title="Actualizar"
+            <button onClick={() => traerNuevas()} disabled={loading} aria-label="Actualizar" title="Actualizar"
               className="w-10 h-10 rounded-full flex items-center justify-center bg-zinc-900/70 border border-white/10 text-zinc-300 hover:text-white hover:bg-zinc-800 transition-colors disabled:opacity-50">
               <IconoRecargar className={`w-4 h-4 ${loading ? 'motion-safe:animate-spin' : ''}`} />
             </button>
@@ -656,8 +707,8 @@ export default function AdminDashboard({ onLogout }: { onLogout?: () => void }) 
                 className="w-full bg-zinc-900/70 backdrop-blur border border-white/10 text-white text-sm rounded-2xl pl-11 pr-4 py-3.5 focus:border-red-600 focus:ring-1 focus:ring-red-600 outline-none transition-all placeholder:text-zinc-500" />
             </div>
             <p className="mb-6 text-[11px] text-zinc-500 text-right">
-              {historialCompleto ? 'Mostrando todo el historial' : <>Citas de los últimos {DIAS_HISTORIAL} días en adelante ·{' '}
-                <button onClick={() => setHistorialCompleto(true)} className="text-zinc-300 underline hover:text-white">Cargar todo el historial</button></>}
+              {historialCompleto ? 'Mostrando todo el historial' : <>Últimos {DIAS_HISTORIAL} días en adelante · escribe el número completo para ver todo su historial ·{' '}
+                <button onClick={() => setHistorialCompleto(true)} className="text-zinc-400 underline hover:text-white">ver todo</button></>}
             </p>
 
             {/* ============ Agenda ============ */}

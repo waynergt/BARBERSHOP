@@ -36,6 +36,7 @@ export interface Cita {
   estado?: 'confirmada' | 'pendiente' | 'cancelada';
   codigo?: string;          // código corto que va en el WhatsApp (ej. "A7K2")
   creadoEn?: Timestamp;
+  actualizadoEn?: Timestamp; // lo pone el panel cada vez que cambia algo de la cita
   motivoCancelacion?: string;
   // --- Campos nuevos (las citas viejas no los tienen) ---
   servicioId?: string;
@@ -161,10 +162,22 @@ export const obtenerCitas = async (desde?: string): Promise<Cita[]> => {
   return snapshot.docs.map(d => ({ id: d.id, ...d.data() } as Cita));
 };
 
-// 3b. (Solo admin) Solo las citas creadas después de `desde`: para actualizar el panel
-//     sin volver a descargar todas (cada documento leído cuenta para el límite diario).
-export const obtenerCitasNuevas = async (desde: Timestamp): Promise<Cita[]> => {
-  const snapshot = await getDocs(query(collection(db, CITAS), where("creadoEn", ">", desde)));
+// 3b. (Solo admin) Solo las citas NUEVAS o MODIFICADAS desde `desde`: así el panel se pone al día
+//     sin volver a descargar todas (en el plan gratis cada documento leído cuenta: 50,000 al día).
+export const obtenerCitasCambiadas = async (desde: Timestamp): Promise<Cita[]> => {
+  const col = collection(db, CITAS);
+  const [nuevas, cambiadas] = await Promise.all([
+    getDocs(query(col, where("creadoEn", ">=", desde))),
+    getDocs(query(col, where("actualizadoEn", ">=", desde))),
+  ]);
+  const porId = new Map<string, Cita>();
+  [...nuevas.docs, ...cambiadas.docs].forEach(d => porId.set(d.id, { id: d.id, ...d.data() } as Cita));
+  return [...porId.values()];
+};
+
+// 3c. (Solo admin) Todo el historial de un cliente (para el buscador), sin descargar toda la colección.
+export const obtenerCitasDeTelefono = async (telefono: string): Promise<Cita[]> => {
+  const snapshot = await getDocs(query(collection(db, CITAS), where("telefono", "==", telefono)));
   return snapshot.docs.map(d => ({ id: d.id, ...d.data() } as Cita));
 };
 
@@ -178,6 +191,7 @@ export const cancelarCita = async (cita: Cita, motivo?: string) => {
     tx.update(citaRef, {
       estado: 'cancelada',
       motivoCancelacion: motivo || "Sin motivo especificado",
+      actualizadoEn: serverTimestamp(),
     });
     if (agendaSnap.exists()) {
       const data = agendaSnap.data() as DocAgenda;
@@ -203,7 +217,7 @@ export const confirmarCita = async (cita: Cita) => {
     const vigentes = bloquesVigentes(data);
     if (!vigentes.some(b => b.id === id) && vigentes.some(b => choca(b, propio))) throw new Error("HORARIO_OCUPADO");
 
-    tx.update(citaRef, { estado: 'confirmada' });
+    tx.update(citaRef, { estado: 'confirmada', actualizadoEn: serverTimestamp() });
     tx.set(agendaRef, {
       bloques: [...(data.bloques ?? []).filter(b => b.id !== id), propio],
       pendientes: sinClave(data.pendientes ?? {}, id),
@@ -214,7 +228,7 @@ export const confirmarCita = async (cita: Cita) => {
 // 4b. (Solo admin) Marcar si el cliente vino o no (null = quitar la marca)
 export const marcarAsistencia = async (cita: Cita, asistio: boolean | null) => {
   if (!cita.id) return;
-  await updateDoc(doc(db, CITAS, cita.id), { asistio: asistio ?? deleteField() });
+  await updateDoc(doc(db, CITAS, cita.id), { asistio: asistio ?? deleteField(), actualizadoEn: serverTimestamp() });
 };
 
 // 4c. (Solo admin) Citas entre dos fechas (para el resumen del mes)
