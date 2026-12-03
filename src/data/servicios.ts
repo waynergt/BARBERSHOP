@@ -34,7 +34,7 @@ export const CATEGORIAS: { id: Categoria; titulo: string }[] = [
 export const SERVICIOS: Servicio[] = [
   { id: 'fade',          nombre: 'Fade',                  duracion: 50, precio: 50,   categoria: 'cortes', fotos: [fadeImg] },
   { id: 'taper-fade',    nombre: 'Taper Fade',            duracion: 40, precio: 40,   categoria: 'cortes', fotos: [taperFadeImg] },
-  { id: 'mullet',        nombre: 'Mullet',                duracion: 30, precio: 35,   categoria: 'cortes', fotos: [mullet1Img, mullet2Img] },
+  { id: 'mullet',        nombre: 'Mullet',                duracion: 40, precio: 35,   categoria: 'cortes', fotos: [mullet1Img, mullet2Img] },
   { id: 'mohicano',      nombre: 'Mohicano',              duracion: 50, precio: 50,   categoria: 'cortes', fotos: [mohicanoImg] },
   { id: 'corte-formal',  nombre: 'Corte formal',          duracion: 20, precio: null, categoria: 'cortes', fotos: [], icono: 'tijeras' },
 
