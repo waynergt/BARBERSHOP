@@ -12,6 +12,21 @@ const rangoMes = (anio: number, mes: number) => {
   return [`${anio}-${mm}-01`, `${anio}-${mm}-${String(ultimo).padStart(2, '0')}`] as const;
 };
 
+// Los meses ya cargados se recuerdan (cada cita descargada cuenta para el límite diario de Firebase).
+// El mes en curso se vuelve a leer a los 2 minutos; los meses pasados, a los 30.
+const cacheMeses = new Map<string, { hasta: number; citas: Promise<Cita[]> }>();
+const citasDelMes = (anio: number, mes: number, hoy: string) => {
+  const clave = `${anio}-${mes}`;
+  const guardado = cacheMeses.get(clave);
+  if (!guardado || guardado.hasta < Date.now()) {
+    const esActual = `${anio}-${String(mes + 1).padStart(2, '0')}` >= hoy.slice(0, 7);
+    const citas = obtenerCitasEntre(...rangoMes(anio, mes));
+    cacheMeses.set(clave, { hasta: Date.now() + (esActual ? 2 : 30) * 60_000, citas });
+    citas.catch(() => cacheMeses.delete(clave));
+  }
+  return cacheMeses.get(clave)!.citas;
+};
+
 interface Datos {
   ingresos: number; atendidas: number; agendadas: number; canceladas: number; noVino: number;
   servicios: [string, number][]; clientes: { nombre: string; visitas: number; gastado: number }[];
@@ -83,7 +98,7 @@ export default function Resumen() {
   useEffect(() => {
     let cancelado = false;
     const prev = mes === 0 ? [anio - 1, 11] : [anio, mes - 1];
-    Promise.all([obtenerCitasEntre(...rangoMes(anio, mes)), obtenerCitasEntre(...rangoMes(prev[0], prev[1]))])
+    Promise.all([citasDelMes(anio, mes, hoy), citasDelMes(prev[0], prev[1], hoy)])
       .then(([a, b]) => {
         if (cancelado) return;
         // Mes en curso: se compara contra los MISMOS días del mes anterior (1 al día de hoy), no contra el mes completo

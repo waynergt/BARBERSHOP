@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  obtenerCitas, cancelarCita, sincronizarAgenda, bloqueDeCita, marcarAsistencia, confirmarCita,
+  obtenerCitas, obtenerCitasNuevas, cancelarCita, sincronizarAgenda, bloqueDeCita, marcarAsistencia, confirmarCita,
   estadoDeCita, venceEn, type Cita,
 } from '../services/citas';
 import { obtenerBloqueados, bloquearNumero, type NumeroBloqueado } from '../services/bloqueados';
@@ -17,8 +17,13 @@ import { VERSION, FECHA_VERSION, CREDITOS, enlaceCreditos } from '../data/versio
 import { fechaLocal, sumarDias, formatearFechaLarga, aTextoBonito, type Bloque } from '../utils/horarios';
 import { formatearPrecio, formatearDuracion } from '../data/servicios';
 
-// El panel carga por defecto solo los últimos días (más rápido); el resto con "Cargar todo".
-const DIAS_HISTORIAL = 60;
+// El panel carga por defecto solo los últimos días (más rápido y gasta menos lecturas
+// del plan gratis de Firebase: cada cita descargada es una lectura); el resto con "Cargar todo".
+const DIAS_HISTORIAL = 30;
+
+/** La fecha de creación más reciente: desde ahí se piden solo las citas nuevas. */
+const marcaMasNueva = (lista: Cita[]) =>
+  lista.reduce<Cita['creadoEn']>((m, c) => (c.creadoEn && (!m || c.creadoEn.toMillis() > m.toMillis()) ? c.creadoEn : m), undefined);
 
 // ---------------------------------------------------------------------
 // Ayudantes
@@ -103,6 +108,8 @@ export default function AdminDashboard({ onLogout }: { onLogout?: () => void }) 
   const [bloquearTambien, setBloquearTambien] = useState(false);
   const [numerosBloqueados, setNumerosBloqueados] = useState<NumeroBloqueado[] | null>(null);
   const ultimaCarga = useRef(0);
+  const marca = useRef<Cita['creadoEn']>(undefined);
+  const agendaRevisada = useRef(false);
 
   const cargarBloqueados = useCallback(() => {
     obtenerBloqueados().then(setNumerosBloqueados).catch(() => setNumerosBloqueados([]));
@@ -122,10 +129,15 @@ export default function AdminDashboard({ onLogout }: { onLogout?: () => void }) 
     try {
       const data = await obtenerCitas(todo ? undefined : sumarDias(hoy, -DIAS_HISTORIAL));
       setCitas(ordenarCitas(data));
+      marca.current = marcaMasNueva(data);
       setSinPermiso(false);
       setAhora(new Date());
-      // Mantiene al día la agenda pública (horas ocupadas) a partir de las citas reales
-      sincronizarAgenda(data, hoy).catch(e => console.error("No se pudo sincronizar la agenda", e));
+      // Mantiene al día la agenda pública (horas ocupadas) a partir de las citas reales.
+      // Una vez por sesión basta: confirmar/cancelar ya actualizan la agenda por su cuenta.
+      if (!agendaRevisada.current) {
+        agendaRevisada.current = true;
+        sincronizarAgenda(data, hoy).catch(e => console.error("No se pudo sincronizar la agenda", e));
+      }
     } catch (e) {
       if ((e as { code?: string }).code === 'permission-denied') setSinPermiso(true);
       else toast.error("Error al cargar la lista");
@@ -136,14 +148,31 @@ export default function AdminDashboard({ onLogout }: { onLogout?: () => void }) 
 
   useEffect(() => { cargarCitas(); }, [cargarCitas]);
 
+  // Trae SOLO las citas creadas desde la última carga (pocas lecturas), en vez de todas otra vez
+  const traerNuevas = useCallback(async () => {
+    if (!marca.current) return cargarCitas();
+    ultimaCarga.current = Date.now();
+    try {
+      const nuevas = await obtenerCitasNuevas(marca.current);
+      if (nuevas.length) {
+        const ids = new Set(nuevas.map(c => c.id));
+        setCitas(prev => ordenarCitas([...prev.filter(c => !ids.has(c.id)), ...nuevas]));
+        marca.current = marcaMasNueva([...nuevas, ...(marca.current ? [{ creadoEn: marca.current } as Cita] : [])]);
+      }
+      setAhora(new Date());
+    } catch (e) {
+      console.error("No se pudieron traer las citas nuevas", e);
+    }
+  }, [cargarCitas]);
+
   // Al volver al panel (ej. desde WhatsApp) se actualiza solo, para ver las reservas nuevas
   useEffect(() => {
     const alVolver = () => {
-      if (document.visibilityState === 'visible' && Date.now() - ultimaCarga.current > 20_000) cargarCitas();
+      if (document.visibilityState === 'visible' && Date.now() - ultimaCarga.current > 30_000) traerNuevas();
     };
     document.addEventListener('visibilitychange', alVolver);
     return () => document.removeEventListener('visibilitychange', alVolver);
-  }, [cargarCitas]);
+  }, [traerNuevas]);
 
   const hoy = fechaLocal(ahora);
   const minAhora = ahora.getHours() * 60 + ahora.getMinutes();
@@ -663,7 +692,7 @@ export default function AdminDashboard({ onLogout }: { onLogout?: () => void }) 
         )}
       </div>
 
-      {nuevaCita && <NuevaCita onCerrar={() => setNuevaCita(false)} onCreada={() => cargarCitas()} />}
+      {nuevaCita && <NuevaCita onCerrar={() => setNuevaCita(false)} onCreada={() => traerNuevas()} />}
     </div>
   );
 }

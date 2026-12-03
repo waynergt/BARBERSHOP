@@ -99,10 +99,20 @@ const generarCodigo = () => {
   return Array.from(crypto.getRandomValues(new Uint8Array(4)), n => letras[n % letras.length]).join('');
 };
 
-// 1. Bloques ocupados de un día (lo usa la página pública)
-export const obtenerBloquesOcupados = async (fecha: string): Promise<Bloque[]> => {
-  const snap = await getDoc(doc(db, AGENDA, fecha));
-  return bloquesVigentes(snap.data() as DocAgenda | undefined);
+// 1. Bloques ocupados de un día (lo usa la página pública).
+//    Se recuerda 1 minuto por día: cambiar de día y regresar no vuelve a gastar lecturas
+//    (el plan gratis de Firebase permite 50,000 lecturas al día).
+const MS_CACHE_AGENDA = 60_000;
+const cacheAgenda = new Map<string, { hasta: number; datos: Promise<DocAgenda | undefined> }>();
+
+export const obtenerBloquesOcupados = async (fecha: string, { forzar = false } = {}): Promise<Bloque[]> => {
+  const guardado = cacheAgenda.get(fecha);
+  if (forzar || !guardado || guardado.hasta < Date.now()) {
+    const datos = getDoc(doc(db, AGENDA, fecha)).then(snap => snap.data() as DocAgenda | undefined);
+    cacheAgenda.set(fecha, { hasta: Date.now() + MS_CACHE_AGENDA, datos });
+    datos.catch(() => cacheAgenda.delete(fecha)); // si falló, el próximo intento vuelve a leer
+  }
+  return bloquesVigentes(await cacheAgenda.get(fecha)!.datos);
 };
 
 // 2. Guardar nueva cita. La transacción vuelve a leer la agenda y, si alguien tomó
@@ -134,6 +144,7 @@ export const crearCita = async (cita: Omit<Cita, 'id' | 'estado' | 'inicio' | 'c
         ...(pendiente ? { pendientes: { [citaRef.id]: serverTimestamp() } } : {}),
       }, { merge: true });
     });
+    cacheAgenda.delete(cita.fecha);
     return { id: citaRef.id, codigo };
   } catch (e) {
     console.error("Error al crear cita: ", e);
@@ -147,6 +158,13 @@ export const obtenerCitas = async (desde?: string): Promise<Cita[]> => {
   const col = collection(db, CITAS);
   const q = desde ? query(col, where("fecha", ">=", desde)) : col;
   const snapshot = await getDocs(q);
+  return snapshot.docs.map(d => ({ id: d.id, ...d.data() } as Cita));
+};
+
+// 3b. (Solo admin) Solo las citas creadas después de `desde`: para actualizar el panel
+//     sin volver a descargar todas (cada documento leído cuenta para el límite diario).
+export const obtenerCitasNuevas = async (desde: Timestamp): Promise<Cita[]> => {
+  const snapshot = await getDocs(query(collection(db, CITAS), where("creadoEn", ">", desde)));
   return snapshot.docs.map(d => ({ id: d.id, ...d.data() } as Cita));
 };
 

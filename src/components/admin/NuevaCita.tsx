@@ -34,7 +34,7 @@ export default function NuevaCita({ fechaInicial, onCerrar, onCreada }: { fechaI
 
   useEffect(() => {
     let cancelado = false;
-    obtenerBloquesOcupados(fecha).then(b => { if (!cancelado) setOcupadas(b); }).catch(() => { if (!cancelado) setOcupadas([]); });
+    obtenerBloquesOcupados(fecha, { forzar: true }).then(b => { if (!cancelado) setOcupadas(b); }).catch(() => { if (!cancelado) setOcupadas([]); });
     return () => { cancelado = true; setOcupadas(null); };
   }, [fecha]);
 

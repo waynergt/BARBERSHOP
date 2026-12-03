@@ -70,6 +70,7 @@ export default function BookingBarber() {
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [loading, setLoading] = useState(false);
+  const [errorCarga, setErrorCarga] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [recarga, setRecarga] = useState(0);
   const [galeria, setGaleria] = useState<{ servicio: Servicio; idx: number } | null>(null);
@@ -90,11 +91,13 @@ export default function BookingBarber() {
     const fetchSlots = async () => {
       setLoading(true);
       setOcupadas([]);
+      setErrorCarga(false);
       try {
-        const bloques = await obtenerBloquesOcupados(date);
+        const bloques = await obtenerBloquesOcupados(date, { forzar: recarga > 0 });
         if (!cancelado) setOcupadas(bloques);
-      } catch {
-        if (!cancelado) toast.error("Error al cargar disponibilidad");
+      } catch (e) {
+        console.error("No se pudo cargar la disponibilidad", e);
+        if (!cancelado) setErrorCarga(true); // NO mostrar horas como libres si no sabemos
       } finally {
         if (!cancelado) setLoading(false);
       }
@@ -391,6 +394,20 @@ export default function BookingBarber() {
                   </div>
                 ) : loading ? (
                   <div className="py-10 text-center text-sm text-red-400/80 animate-pulse font-medium">Buscando horarios...</div>
+                ) : errorCarga ? (
+                  <div className="entrar-zoom p-6 rounded-xl bg-zinc-950/40 border border-amber-500/25 text-center">
+                    <h3 className="text-base font-bold text-white mb-2">No pudimos cargar los horarios</h3>
+                    <p className="text-zinc-400 text-sm leading-relaxed mb-4">
+                      Vuelve a intentarlo en un momento, o escríbele a {NOMBRE_BARBERO} y te agenda directo.
+                    </p>
+                    <div className="flex flex-col sm:flex-row gap-2 justify-center">
+                      <button type="button" onClick={() => setRecarga(r => r + 1)}
+                        className="text-sm font-bold text-white bg-zinc-800 hover:bg-zinc-700 px-4 py-2.5 rounded-lg transition-colors">Reintentar</button>
+                      <a href={`https://wa.me/${NUMERO_BARBERO}?text=${encodeURIComponent(`Hola, quiero agendar *${servicio.nombre}* para el ${formatearFechaLarga(date).toLowerCase()}. ¿Qué horarios tienes? 💈`)}`}
+                        target="_blank" rel="noopener noreferrer"
+                        className="text-sm font-bold text-white bg-emerald-600 hover:bg-emerald-500 px-4 py-2.5 rounded-lg transition-colors">Reservar por WhatsApp</a>
+                    </div>
+                  </div>
                 ) : grupos.length === 0 ? (
                   <div className="p-6 rounded-xl bg-zinc-950/40 border border-zinc-800 text-center">
                     <h3 className="text-base font-bold text-white mb-2">Sin horarios este día</h3>
