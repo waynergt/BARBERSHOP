@@ -5,6 +5,7 @@ import logoImg from '../assets/logo.png';
 import EstadoBarberia from './EstadoBarberia';
 import { useDiasLibres } from '../hooks/useDiasLibres';
 import { MINUTOS_PARA_CONFIRMAR, NOMBRE_BARBERO } from '../data/negocio';
+import { VERSION, FECHA_VERSION, CREDITOS, enlaceCreditos } from '../data/version';
 import {
   SERVICIOS, CATEGORIAS, formatearPrecio, formatearDuracion, type Servicio,
 } from '../data/servicios';
@@ -458,6 +459,20 @@ export default function BookingBarber() {
           <br />
           <a href="/admin" className="inline-block mt-4 text-[10px] text-zinc-700 hover:text-zinc-500 transition-colors">Admin</a>
         </p>
+
+        {/* CRÉDITOS Y VERSIÓN */}
+        <footer className="entrar mb-8 text-center text-[11px] text-zinc-600 leading-relaxed" style={{ '--i': 6 } as React.CSSProperties}>
+          <p>
+            Página hecha por{' '}
+            <a href={enlaceCreditos('página de reservas')} target="_blank" rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 font-bold text-zinc-400 hover:text-emerald-400 transition-colors">
+              {CREDITOS.nombre}
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-3 h-3" aria-hidden="true"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z" /></svg>
+              <span className="sr-only">(WhatsApp)</span>
+            </a>
+          </p>
+          <p className="text-[10px] text-zinc-700 mt-0.5 tabular-nums">{VERSION} · {FECHA_VERSION}</p>
+        </footer>
       </div>
 
       {/* ======================= GALERÍA DE FOTOS ======================= */}

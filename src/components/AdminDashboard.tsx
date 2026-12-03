@@ -13,6 +13,7 @@ import { toast } from 'sonner';
 import logoImg from '../assets/logo.png';
 import EstadoBarberia from './EstadoBarberia';
 import { NOMBRE_BARBERO, MINUTOS_PARA_CONFIRMAR } from '../data/negocio';
+import { VERSION, FECHA_VERSION, CREDITOS, enlaceCreditos } from '../data/version';
 import { fechaLocal, sumarDias, formatearFechaLarga, aTextoBonito, type Bloque } from '../utils/horarios';
 import { formatearPrecio, formatearDuracion } from '../data/servicios';
 
@@ -514,6 +515,17 @@ export default function AdminDashboard({ onLogout }: { onLogout?: () => void }) 
                 <DiasLibres citas={citas} onCambio={() => setVersionDias(v => v + 1)} />
                 <NumerosBloqueados numeros={numerosBloqueados} onCambio={cargarBloqueados} />
                 <InstalarApp />
+                <section className="tarjeta-vidrio rounded-3xl p-5 flex items-center gap-4">
+                  <div className="flex-1 min-w-0">
+                    <h2 className="text-sm font-black text-white">Acerca del sistema</h2>
+                    <p className="text-xs text-zinc-400 mt-0.5 tabular-nums">Versión {VERSION.slice(1)} · actualizada el {FECHA_VERSION}</p>
+                    <p className="text-xs text-zinc-500 mt-0.5">Hecho por {CREDITOS.nombre}</p>
+                  </div>
+                  <a href={enlaceCreditos(`panel, versión ${VERSION}`)} target="_blank" rel="noopener noreferrer"
+                    className="flex-shrink-0 inline-flex items-center gap-1.5 text-xs font-bold px-3 py-2 rounded-xl bg-emerald-600/15 text-emerald-300 border border-emerald-500/25 hover:bg-emerald-600/25 transition-colors">
+                    <IconoWhatsApp className="w-3.5 h-3.5" /> Soporte
+                  </a>
+                </section>
               </div>
             )}
 
