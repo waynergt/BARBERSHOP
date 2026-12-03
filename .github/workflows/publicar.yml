@@ -1,0 +1,62 @@
+# Publica la página en Firebase Hosting cada vez que se sube algo a la rama main.
+# Si la revisión o el build fallan, NO publica (la página se queda como estaba).
+#
+# Necesita estos secretos en GitHub (Settings → Secrets and variables → Actions):
+#   FIREBASE_SERVICE_ACCOUNT_JBARBER_C136E  → lo crea `firebase init hosting:github`
+#   VITE_FIREBASE_*                         → los mismos valores del archivo .env
+#
+# Las reglas de Firestore (firestore.rules) NO se publican aquí:
+#   firebase deploy --only firestore:rules
+name: Publicar la página
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch: # botón "Run workflow" para publicar a mano desde GitHub
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publicar
+  cancel-in-progress: false
+
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Revisar el código
+        run: npx eslint src scripts
+
+      - name: Compilar
+        run: npm run build
+        env:
+          VITE_FIREBASE_API_KEY: ${{ secrets.VITE_FIREBASE_API_KEY }}
+          VITE_FIREBASE_AUTH_DOMAIN: ${{ secrets.VITE_FIREBASE_AUTH_DOMAIN }}
+          VITE_FIREBASE_PROJECT_ID: ${{ secrets.VITE_FIREBASE_PROJECT_ID }}
+          VITE_FIREBASE_STORAGE_BUCKET: ${{ secrets.VITE_FIREBASE_STORAGE_BUCKET }}
+          VITE_FIREBASE_MESSAGING_SENDER_ID: ${{ secrets.VITE_FIREBASE_MESSAGING_SENDER_ID }}
+          VITE_FIREBASE_APP_ID: ${{ secrets.VITE_FIREBASE_APP_ID }}
+          VITE_FIREBASE_MEASUREMENT_ID: ${{ secrets.VITE_FIREBASE_MEASUREMENT_ID }}
+
+      - name: Verificar que el build apunta al proyecto real
+        run: |
+          grep -q "jbarber-c136e" dist/assets/index-*.js || { echo "::error::Faltan los secretos VITE_FIREBASE_* en GitHub"; exit 1; }
+
+      - name: Publicar en Firebase Hosting
+        uses: FirebaseExtended/action-hosting-deploy@v0
+        with:
+          repoToken: ${{ secrets.GITHUB_TOKEN }}
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JBARBER_C136E }}
+          channelId: live
+          projectId: jbarber-c136e

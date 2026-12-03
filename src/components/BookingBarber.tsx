@@ -102,16 +102,48 @@ export default function BookingBarber() {
     return () => { cancelado = true; };
   }, [date, isDiaBloqueado, recarga]);
 
+  // Cada pantalla (foto abierta, servicio elegido) deja una entrada en el historial, así el botón
+  // "atrás" del celular regresa un paso en vez de sacar al cliente de la página.
+  const volverAlMenu = () => {
+    setServicio(null);
+    setHoraSel(null);
+    setTimeout(() => paso1Ref.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80);
+  };
+
+  const verFotos = (s: Servicio) => {
+    setGaleria({ servicio: s, idx: 0 });
+    history.pushState({ ...history.state, jb: 'galeria' }, '');
+  };
+
+  const cerrarFotos = () => {
+    if (history.state?.jb === 'galeria') history.back(); // el "popstate" la cierra
+    else setGaleria(null);
+  };
+
   const elegirServicio = (s: Servicio) => {
+    if (history.state?.jb === 'galeria') history.replaceState({ ...history.state, jb: 'servicio' }, '');
+    else history.pushState({ ...history.state, jb: 'servicio' }, '');
     setServicio(s);
     setGaleria(null);
     setTimeout(() => paso2Ref.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80);
   };
 
   const cambiarServicio = () => {
-    setServicio(null);
-    setTimeout(() => paso1Ref.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80);
+    if (history.state?.jb === 'servicio') history.back(); // el "popstate" regresa al menú
+    else volverAlMenu();
   };
+
+  useEffect(() => {
+    const alRegresar = () => {
+      if (galeria) { setGaleria(null); return; }
+      if (horaSel != null) { setHoraSel(null); history.pushState({ ...history.state, jb: 'servicio' }, ''); return; }
+      if (servicio) volverAlMenu();
+    };
+    const conTecla = (e: KeyboardEvent) => { if (e.key === 'Escape' && galeria) cerrarFotos(); };
+    window.addEventListener('popstate', alRegresar);
+    window.addEventListener('keydown', conTecla);
+    return () => { window.removeEventListener('popstate', alRegresar); window.removeEventListener('keydown', conTecla); };
+  });
 
   const horasDisponibles = servicio && !isDiaBloqueado
     ? calcularHorasDisponibles(date, servicio.duracion, ocupadas)
@@ -188,7 +220,7 @@ export default function BookingBarber() {
     return (
       <div key={s.id} style={{ '--i': i } as React.CSSProperties}
         className={`entrar group relative rounded-2xl overflow-hidden border transition-[border-color,box-shadow] duration-300 ${activo ? 'border-red-500 ring-2 ring-red-600/60' : 'border-white/5 hover:border-red-500/40 hover:shadow-[0_10px_40px_-10px_rgb(220_38_38/0.45)]'}`}>
-        <button type="button" onClick={() => elegirServicio(s)} className="block w-full text-left active:scale-[0.98] transition-transform touch-manipulation">
+        <button type="button" onClick={() => verFotos(s)} aria-label={`Ver ${s.nombre}`} className="block w-full text-left active:scale-[0.98] transition-transform touch-manipulation">
           <div className="aspect-[4/5] bg-zinc-900 overflow-hidden">
             <img src={s.fotos[0]} alt={s.nombre} loading="lazy" decoding="async" className="w-full h-full object-cover motion-safe:transition-transform motion-safe:duration-700 motion-safe:group-hover:scale-105" />
           </div>
@@ -203,11 +235,11 @@ export default function BookingBarber() {
         {activo && (
           <span className="absolute top-2 left-2 w-7 h-7 rounded-full bg-red-600 text-white flex items-center justify-center shadow-lg"><IconoCheck className="w-4 h-4" /></span>
         )}
-        <button type="button" onClick={() => setGaleria({ servicio: s, idx: 0 })} aria-label={`Ver fotos de ${s.nombre}`}
-          className="absolute top-2 right-2 h-7 px-2 rounded-full bg-black/55 backdrop-blur text-zinc-200 text-[10px] font-bold flex items-center gap-1 border border-white/10">
+        <span aria-hidden="true"
+          className="pointer-events-none absolute top-2 right-2 h-7 px-2 rounded-full bg-black/55 backdrop-blur text-zinc-200 text-[10px] font-bold flex items-center gap-1 border border-white/10">
           <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className="w-3.5 h-3.5"><circle cx="11" cy="11" r="7" /><path d="m21 21-4.3-4.3" /></svg>
-          {s.fotos.length > 1 ? s.fotos.length : 'Ver'}
-        </button>
+          {s.fotos.length > 1 ? `${s.fotos.length} fotos` : 'Ver'}
+        </span>
       </div>
     );
   };
@@ -310,6 +342,10 @@ export default function BookingBarber() {
                 <div className="flex items-center gap-2.5 mb-4">
                   <NumeroPaso n={2} activo />
                   <h2 className="text-sm font-bold text-zinc-200 uppercase tracking-wider">Elige día y hora</h2>
+                  <button type="button" onClick={cambiarServicio}
+                    className="ml-auto inline-flex items-center gap-1 text-xs font-bold text-zinc-200 pl-2 pr-3 py-2 rounded-lg bg-zinc-800/70 border border-white/10 hover:bg-zinc-700 transition-colors">
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" className="w-4 h-4"><path d="m15 18-6-6 6-6" /></svg> Regresar
+                  </button>
                 </div>
 
                 {/* Barra de días */}
@@ -391,6 +427,11 @@ export default function BookingBarber() {
                     </p>
                   </div>
                 )}
+
+                <button type="button" onClick={cambiarServicio}
+                  className="mt-5 w-full inline-flex items-center justify-center gap-1.5 py-3 rounded-xl text-sm font-bold text-zinc-300 bg-zinc-950/50 border border-white/10 hover:bg-zinc-800 hover:text-white transition-colors">
+                  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" className="w-4 h-4"><path d="m15 18-6-6 6-6" /></svg> Regresar a los servicios
+                </button>
               </section>
             )}
           </div>
@@ -421,11 +462,11 @@ export default function BookingBarber() {
 
       {/* ======================= GALERÍA DE FOTOS ======================= */}
       {galeria && (
-        <div className="aparecer fixed inset-0 z-50 flex flex-col items-center justify-center p-4 bg-black/90 backdrop-blur-md" onClick={() => setGaleria(null)}>
+        <div className="aparecer fixed inset-0 z-50 flex flex-col items-center justify-center p-4 bg-black/90 backdrop-blur-md" onClick={cerrarFotos}>
           <div className="entrar-zoom w-full max-w-sm" onClick={(e) => e.stopPropagation()}>
             <div className="relative rounded-2xl overflow-hidden bg-zinc-900">
               <img src={galeria.servicio.fotos[galeria.idx]} alt={galeria.servicio.nombre} className="w-full aspect-[4/5] object-cover" />
-              <button type="button" onClick={() => setGaleria(null)} aria-label="Cerrar" className="absolute top-3 right-3 w-9 h-9 rounded-full bg-black/60 text-white flex items-center justify-center">
+              <button type="button" onClick={cerrarFotos} aria-label="Cerrar" className="absolute top-3 right-3 w-9 h-9 rounded-full bg-black/60 text-white flex items-center justify-center">
                 <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M18 6 6 18" /><path d="m6 6 12 12" /></svg>
               </button>
               {galeria.servicio.fotos.length > 1 && (
@@ -438,12 +479,19 @@ export default function BookingBarber() {
                 </>
               )}
             </div>
-            <div className="flex items-center justify-between mt-4 gap-3">
-              <div>
-                <p className="text-white font-bold">{galeria.servicio.nombre}</p>
-                <p className="text-xs text-zinc-400">{formatearDuracion(galeria.servicio.duracion)} · {formatearPrecio(galeria.servicio.precio)}</p>
-              </div>
-              <button type="button" onClick={() => elegirServicio(galeria.servicio)} className="boton-brillo bg-gradient-to-r from-red-700 to-red-600 text-white font-black uppercase text-xs tracking-wider px-5 py-3 rounded-xl shadow-lg shadow-red-900/30 active:scale-95">Elegir</button>
+            <div className="mt-4">
+              <p className="text-white font-bold text-lg leading-tight">{galeria.servicio.nombre}</p>
+              <p className="text-sm text-zinc-400">{formatearDuracion(galeria.servicio.duracion)} · {formatearPrecio(galeria.servicio.precio)}</p>
+            </div>
+            <div className="flex gap-3 mt-4">
+              <button type="button" onClick={cerrarFotos}
+                className="flex-1 inline-flex items-center justify-center gap-1.5 py-3.5 rounded-xl font-bold text-sm text-zinc-200 bg-zinc-800/80 border border-white/10 hover:bg-zinc-700 active:scale-95 transition-all">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" className="w-4 h-4"><path d="m15 18-6-6 6-6" /></svg> Regresar
+              </button>
+              <button type="button" onClick={() => elegirServicio(galeria.servicio)}
+                className="flex-[1.4] boton-brillo bg-gradient-to-r from-red-700 to-red-600 text-white font-black uppercase text-xs tracking-wider py-3.5 rounded-xl shadow-lg shadow-red-900/30 active:scale-95">
+                Elegir este servicio
+              </button>
             </div>
           </div>
         </div>
