@@ -12,7 +12,7 @@ import DiasLibres from './admin/DiasLibres';
 import Resumen from './admin/Resumen';
 import InstalarApp from './admin/InstalarApp';
 import { toast } from 'sonner';
-import logoImg from '../assets/logo.png';
+import logoImg from '../assets/logo.webp';
 import EstadoBarberia from './EstadoBarberia';
 import { NOMBRE_BARBERO, TIEMPO_PARA_CONFIRMAR, textoMinutos } from '../data/negocio';
 import { VERSION, FECHA_VERSION, CREDITOS, enlaceCreditos } from '../data/version';
@@ -60,7 +60,7 @@ const cuandoTexto = (fecha: string, hoy: string) =>
   fecha === hoy ? 'hoy' : fecha === sumarDias(hoy, 1) ? 'mañana' : `el ${formatearFechaLarga(fecha).toLowerCase()}`;
 
 const urlWhatsApp = (telefono: string | undefined, mensaje: string) =>
-  `https://wa.me/502${telefono ?? ''}?text=${encodeURIComponent(mensaje)}`;
+  `https://api.whatsapp.com/send?phone=502${telefono ?? ''}&text=${encodeURIComponent(mensaje)}`;
 
 const mensajeRecordatorio = (c: Cita, hoy: string) =>
   `Hola ${c.clienteNombre} 👋, te saludamos de JBarber Shop. ` +
@@ -545,7 +545,7 @@ export default function AdminDashboard({ onLogout }: { onLogout?: () => void }) 
         </div>
       )}
 
-      <div className="relative z-10 max-w-3xl mx-auto px-4 py-6 md:py-10 pb-28">
+      <div className="relative z-10 max-w-3xl lg:max-w-6xl mx-auto px-4 lg:px-8 py-6 md:py-10 pb-28">
         {/* ============ Encabezado ============ */}
         <header className="entrar flex items-center justify-between gap-3 mb-6">
           <div className="flex items-center gap-3 min-w-0">
@@ -580,7 +580,7 @@ export default function AdminDashboard({ onLogout }: { onLogout?: () => void }) 
         ) : (
           <>
             {/* ============ Pestañas ============ */}
-            <nav className="vidrio-pildora grid grid-cols-3 gap-1 p-1 mb-5 rounded-full" role="tablist">
+            <nav className="vidrio-pildora grid grid-cols-3 gap-1 p-1 mb-5 lg:mb-6 rounded-full lg:max-w-md" role="tablist">
               {([['agenda', 'Agenda'], ['resumen', 'Resumen'], ['ajustes', 'Ajustes']] as const).map(([id, txt]) => (
                 <button key={id} role="tab" aria-selected={pestana === id} onClick={() => setPestana(id)}
                   className={`py-2.5 rounded-full text-sm font-bold transition-colors ${pestana === id ? 'bg-gradient-to-b from-red-600 to-red-700 text-white shadow-lg shadow-red-900/40 shadow-[inset_0_1px_0_rgb(255_255_255/0.25)]' : 'text-zinc-400 hover:text-white'}`}>
@@ -592,7 +592,7 @@ export default function AdminDashboard({ onLogout }: { onLogout?: () => void }) 
             {pestana === 'resumen' && <Resumen />}
 
             {pestana === 'ajustes' && (
-              <div className="space-y-4">
+              <div className="space-y-4 lg:space-y-0 lg:grid lg:grid-cols-2 lg:gap-5 lg:items-start">
                 <DiasLibres citas={citas} onCambio={() => setVersionDias(v => v + 1)} />
                 <NumerosBloqueados numeros={numerosBloqueados} onCambio={cargarBloqueados} />
                 <InstalarApp />
@@ -600,7 +600,7 @@ export default function AdminDashboard({ onLogout }: { onLogout?: () => void }) 
                   <div className="flex-1 min-w-0">
                     <h2 className="text-sm font-black text-white">Acerca del sistema</h2>
                     <p className="text-xs text-zinc-400 mt-0.5 tabular-nums">Versión {VERSION.slice(1)} · actualizada el {FECHA_VERSION}</p>
-                    <p className="text-xs text-zinc-500 mt-0.5">Hecho por {CREDITOS.nombre}</p>
+                    <p className="text-xs text-zinc-500 mt-0.5">Desarrollado por {CREDITOS.nombre}</p>
                   </div>
                   <a href={enlaceCreditos(`panel, versión ${VERSION}`)} target="_blank" rel="noopener noreferrer"
                     className="flex-shrink-0 inline-flex items-center gap-1.5 text-xs font-bold px-3 py-2 rounded-xl bg-emerald-600/15 text-emerald-300 border border-emerald-500/25 hover:bg-emerald-600/25 transition-colors">
@@ -611,6 +611,9 @@ export default function AdminDashboard({ onLogout }: { onLogout?: () => void }) 
             )}
 
             {pestana === 'agenda' && <>
+            {/* En computadora: resumen a la izquierda, buscador y agenda a la derecha */}
+            <div className="lg:grid lg:grid-cols-[minmax(0,23rem)_minmax(0,1fr)] lg:gap-6 lg:items-start">
+            <aside>
             {/* ============ Reservas por confirmar ============ */}
             {!texto && porConfirmar.length > 0 && (
               <section className="entrar mb-4 rounded-3xl border border-amber-500/30 bg-amber-950/20 backdrop-blur p-3 sm:p-4" aria-label="Reservas por confirmar">
@@ -676,7 +679,7 @@ export default function AdminDashboard({ onLogout }: { onLogout?: () => void }) 
             )}
 
             {/* ============ Números ============ */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6">
+            <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-2 gap-3 mb-6 lg:mb-4">
               {!texto ? (
                 <>
                   <Tarjeta i={2} valor={citasHoy.length} etiqueta="Citas hoy" detalle={citasHoy.length ? `${pendientesHoy.length} por atender` : 'Día libre'} />
@@ -700,6 +703,9 @@ export default function AdminDashboard({ onLogout }: { onLogout?: () => void }) 
               </p>
             )}
 
+            </aside>
+
+            <div className="min-w-0">
             {/* ============ Buscador ============ */}
             <div className="relative mb-2">
               <IconoBuscar className="w-[18px] h-[18px] text-zinc-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -732,6 +738,8 @@ export default function AdminDashboard({ onLogout }: { onLogout?: () => void }) 
                   {mostrarHistorial && <div className="space-y-3 mt-4">{renderGrupoFechas(fechasPasadas)}</div>}
                 </div>
               )}
+            </div>
+            </div>
             </div>
 
             {/* Botón flotante: nueva cita / bloquear horario */}

@@ -36,3 +36,7 @@ export const esNavidad = (hoy = new Date()) => {
   const md = `${String(hoy.getMonth() + 1).padStart(2, "0")}-${String(hoy.getDate()).padStart(2, "0")}`;
   return md >= NAVIDAD_DESDE || md <= NAVIDAD_HASTA;
 };
+
+// 👇 PAGO POR TRANSFERENCIA: el cliente elige "Efectivo" o "Transferencia" al reservar.
+//    La imagen del QR está en src/assets/pago/qr-banrural.webp
+export const PAGO_QR = { banco: 'Banrural (Cuik)', titular: 'Josué Del Cid' };

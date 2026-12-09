@@ -145,7 +145,7 @@ export default function Resumen() {
         const tasaFalta = d.agendadas ? Math.round((d.noVino / d.agendadas) * 100) : 0;
         return (
           <>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
               <Kpi valor={`Q${d.ingresos.toLocaleString('es-GT')}`} etiqueta="Ganancias" color="text-emerald-400"
                 detalle={variacion(d.ingresos, anterior.ingresos) ?? 'de clientes atendidos'} />
               <Kpi valor={d.atendidas} etiqueta="Clientes atendidos" detalle={variacion(d.atendidas, anterior.atendidas) ?? `${d.agendadas} citas en el mes`} />
@@ -156,7 +156,7 @@ export default function Resumen() {
             {d.agendadas === 0 ? (
               <p className="tarjeta-vidrio rounded-3xl p-6 text-center text-sm text-zinc-400">No hubo citas este mes.</p>
             ) : (
-              <>
+              <div className="space-y-4 lg:space-y-0 lg:grid lg:grid-cols-2 lg:gap-4 lg:items-start">
                 <section className="tarjeta-vidrio rounded-3xl p-5">
                   <h3 className="text-sm font-black text-white mb-4">Servicios más pedidos</h3>
                   <ul className="space-y-3">
@@ -180,7 +180,7 @@ export default function Resumen() {
                   </div>
                 </section>
 
-                <section className="tarjeta-vidrio rounded-3xl p-5">
+                <section className="tarjeta-vidrio rounded-3xl p-5 lg:col-span-2">
                   <h3 className="text-sm font-black text-white mb-3">Clientes más fieles</h3>
                   {d.clientes.length === 0 ? (
                     <p className="text-xs text-zinc-500">Todavía no hay clientes atendidos este mes.</p>
@@ -197,7 +197,7 @@ export default function Resumen() {
                     </ol>
                   )}
                 </section>
-              </>
+              </div>
             )}
           </>
         );

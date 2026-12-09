@@ -20,4 +20,4 @@ export const CREDITOS = {
 };
 
 export const enlaceCreditos = (desde: string) =>
-  `https://wa.me/${CREDITOS.whatsapp}?text=${encodeURIComponent(`Hola Wayner 👋, vi la página de Josué Barber Shop (${desde}).`)}`;
+  `https://api.whatsapp.com/send?phone=${CREDITOS.whatsapp}&text=${encodeURIComponent(`Hola Wayner 👋, vi la página de Josué Barber Shop (${desde}).`)}`;

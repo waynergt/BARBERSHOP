@@ -3,10 +3,13 @@ import { crearCita, obtenerBloquesOcupados } from '../services/citas';
 import { toast } from 'sonner';
 import Logo3D from './Logo3D';
 import FondoBarberia from './FondoBarberia';
+import ClientesDestacados from './ClientesDestacados';
+import { DESTACADOS } from '../data/destacados';
+import qrPagoImg from '../assets/pago/qr-banrural.webp';
 import { useTema, cambiarTema } from '../hooks/useTema';
 import EstadoBarberia from './EstadoBarberia';
 import { useDiasLibres } from '../hooks/useDiasLibres';
-import { TIEMPO_PARA_CONFIRMAR, NOMBRE_BARBERO, esNavidad } from '../data/negocio';
+import { TIEMPO_PARA_CONFIRMAR, NOMBRE_BARBERO, esNavidad, PAGO_QR } from '../data/negocio';
 import { Nieve, SaludoNavidad } from './Navidad';
 import { VERSION, FECHA_VERSION, CREDITOS, enlaceCreditos } from '../data/version';
 import {
@@ -78,11 +81,13 @@ export default function BookingBarber() {
   const [horaSel, setHoraSel] = useState<number | null>(null);
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
+  const [pago, setPago] = useState<'efectivo' | 'transferencia'>('efectivo');
   const [loading, setLoading] = useState(false);
   const [errorCarga, setErrorCarga] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [recarga, setRecarga] = useState(0);
   const [galeria, setGaleria] = useState<{ servicio: Servicio; idx: number } | null>(null);
+  const [destacado, setDestacado] = useState<number | null>(null);
 
   const paso2Ref = useRef<HTMLDivElement>(null);
   const paso1Ref = useRef<HTMLDivElement>(null);
@@ -133,6 +138,16 @@ export default function BookingBarber() {
     else setGaleria(null);
   };
 
+  // Foto grande de un cliente destacado (el botón "atrás" del celular la cierra)
+  const verDestacado = (i: number) => {
+    setDestacado(i);
+    history.pushState({ ...history.state, jb: 'destacado' }, '');
+  };
+  const cerrarDestacado = () => {
+    if (history.state?.jb === 'destacado') history.back();
+    else setDestacado(null);
+  };
+
   const elegirServicio = (s: Servicio) => {
     if (history.state?.jb === 'galeria') history.replaceState({ ...history.state, jb: 'servicio' }, '');
     else history.pushState({ ...history.state, jb: 'servicio' }, '');
@@ -149,10 +164,15 @@ export default function BookingBarber() {
   useEffect(() => {
     const alRegresar = () => {
       if (galeria) { setGaleria(null); return; }
+      if (destacado != null) { setDestacado(null); return; }
       if (horaSel != null) { setHoraSel(null); history.pushState({ ...history.state, jb: 'servicio' }, ''); return; }
       if (servicio) volverAlMenu();
     };
-    const conTecla = (e: KeyboardEvent) => { if (e.key === 'Escape' && galeria) cerrarFotos(); };
+    const conTecla = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      if (galeria) cerrarFotos();
+      else if (destacado != null) cerrarDestacado();
+    };
     window.addEventListener('popstate', alRegresar);
     window.addEventListener('keydown', conTecla);
     return () => { window.removeEventListener('popstate', alRegresar); window.removeEventListener('keydown', conTecla); };
@@ -206,9 +226,10 @@ export default function BookingBarber() {
         `📅 *${formatearFechaLarga(date)}*\n` +
         `🕒 *${aTextoBonito(horaSel)}* a *${aTextoBonito(horaSel + servicio.duracion)}*\n` +
         `Mi número es: ${telefonoLimpio}.${notaRecargo}\n` +
+        (pago === 'transferencia' ? `📲 Pago: *Transferencia* (QR ${PAGO_QR.banco})\n` : `💵 Pago: *Efectivo*\n`) +
         `🔖 Código de reserva: *#${codigo}*\n¡Nos vemos! 💈`;
 
-      const urlWhatsApp = `https://wa.me/${NUMERO_BARBERO}?text=${encodeURIComponent(mensaje)}`;
+      const urlWhatsApp = `https://api.whatsapp.com/send?phone=${NUMERO_BARBERO}&text=${encodeURIComponent(mensaje)}`;
       setTimeout(() => { window.location.href = urlWhatsApp; }, 500);
       cerrarModal();
     } catch (error) {
@@ -241,8 +262,8 @@ export default function BookingBarber() {
             <div className="vidrio-pildora rounded-xl px-2.5 py-2">
             <p className="text-white font-bold text-sm leading-tight">{s.nombre}</p>
             <div className="flex items-center justify-between gap-2 mt-1">
-              <span className="text-[11px] text-zinc-300">{formatearDuracion(s.duracion)}</span>
-              <span className={`text-[11px] px-2 py-0.5 rounded-full ${s.precio != null ? 'bg-red-600/90 text-white font-black' : 'bg-white/10 text-zinc-300'}`}>{formatearPrecio(s.precio)}</span>
+              <span className="text-[11px] text-zinc-300 whitespace-nowrap">{formatearDuracion(s.duracion)}</span>
+              <span className={`text-[11px] px-2 py-0.5 rounded-full whitespace-nowrap ${s.precio != null ? 'bg-red-600/90 text-white font-black' : 'bg-white/10 text-zinc-300'}`}>{formatearPrecio(s.precio)}</span>
             </div>
             </div>
           </div>
@@ -360,6 +381,9 @@ export default function BookingBarber() {
               )}
             </section>
 
+            {/* ======================= CLIENTES DESTACADOS ======================= */}
+            {!servicio && <ClientesDestacados onVer={verDestacado} />}
+
             {/* ======================= PASO 2: DÍA Y HORA ======================= */}
             {servicio && (
               <section ref={paso2Ref} className="entrar scroll-mt-4 vidrio-liquido p-5 rounded-[2rem]">
@@ -423,7 +447,7 @@ export default function BookingBarber() {
                     <div className="flex flex-col sm:flex-row gap-2 justify-center">
                       <button type="button" onClick={() => setRecarga(r => r + 1)}
                         className="vidrio-pildora text-sm font-bold text-white px-4 py-2.5 rounded-xl active:scale-95 transition-transform">Reintentar</button>
-                      <a href={`https://wa.me/${NUMERO_BARBERO}?text=${encodeURIComponent(`Hola, quiero agendar *${servicio.nombre}* para el ${formatearFechaLarga(date).toLowerCase()}. ¿Qué horarios tienes? 💈`)}`}
+                      <a href={`https://api.whatsapp.com/send?phone=${NUMERO_BARBERO}&text=${encodeURIComponent(`Hola, quiero agendar *${servicio.nombre}* para el ${formatearFechaLarga(date).toLowerCase()}. ¿Qué horarios tienes? 💈`)}`}
                         target="_blank" rel="noopener noreferrer"
                         className="tema-fijo text-sm font-bold text-white bg-emerald-600 hover:bg-emerald-500 px-4 py-2.5 rounded-lg transition-colors">Reservar por WhatsApp</a>
                     </div>
@@ -552,6 +576,51 @@ export default function BookingBarber() {
         </div>
       )}
 
+      {/* ======================= CLIENTE DESTACADO EN GRANDE ======================= */}
+      {destacado != null && DESTACADOS[destacado] && (() => {
+        const d = DESTACADOS[destacado];
+        const total = DESTACADOS.length;
+        const mover = (paso: number) => setDestacado(i => i == null ? i : (i + paso + total) % total);
+        return (
+          <div className="aparecer fixed inset-0 z-50 flex flex-col items-center justify-center p-4 bg-zinc-950/55 backdrop-blur-md" onClick={cerrarDestacado}>
+            <div className="entrar-zoom vidrio-liquido vidrio-solido w-full max-w-sm rounded-[2rem] p-3" onClick={(e) => e.stopPropagation()}>
+              <div className="tema-fijo relative rounded-[1.4rem] overflow-hidden bg-zinc-900">
+                <img src={d.foto} alt={d.nombre} className="w-full aspect-[4/5] object-cover" />
+                <button type="button" onClick={cerrarDestacado} aria-label="Cerrar" className="vidrio-pildora absolute top-3 right-3 w-10 h-10 rounded-full text-white flex items-center justify-center active:scale-90 transition-transform">
+                  <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M18 6 6 18" /><path d="m6 6 12 12" /></svg>
+                </button>
+                {total > 1 && (
+                  <>
+                    <button type="button" aria-label="Anterior" onClick={() => mover(-1)} className="vidrio-pildora absolute left-2.5 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full text-white text-2xl leading-none active:scale-90 transition-transform">‹</button>
+                    <button type="button" aria-label="Siguiente" onClick={() => mover(1)} className="vidrio-pildora absolute right-2.5 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full text-white text-2xl leading-none active:scale-90 transition-transform">›</button>
+                    <div className="vidrio-pildora absolute bottom-3 left-1/2 -translate-x-1/2 flex justify-center gap-1.5 px-2.5 py-1.5 rounded-full">
+                      {DESTACADOS.map((x, i) => <span key={x.id} className={`h-1.5 rounded-full transition-all ${i === destacado ? 'w-4 bg-white' : 'w-1.5 bg-white/45'}`} />)}
+                    </div>
+                  </>
+                )}
+              </div>
+              <div className="px-2 mt-3.5">
+                <p className="text-white font-black text-lg leading-tight">{d.nombre}</p>
+                {d.detalle && <p className="text-sm text-zinc-400">{d.detalle}</p>}
+              </div>
+              <div className="flex gap-2.5 mt-4">
+                <button type="button" onClick={cerrarDestacado}
+                  className="vidrio-suave flex-1 inline-flex items-center justify-center gap-1.5 py-3.5 rounded-2xl font-bold text-sm text-zinc-200 hover:text-white active:scale-95 transition-all">
+                  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" className="w-4 h-4"><path d="m15 18-6-6 6-6" /></svg> Regresar
+                </button>
+                {d.instagram && (
+                  <a href={`https://www.instagram.com/${d.instagram}/`} target="_blank" rel="noopener noreferrer"
+                    className="tema-fijo flex-[1.4] inline-flex items-center justify-center gap-2 py-3.5 rounded-2xl font-bold text-sm text-white bg-gradient-to-r from-fuchsia-600 via-pink-600 to-amber-500 shadow-lg shadow-pink-900/30 active:scale-95 transition-transform">
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-4 h-4"><rect width="20" height="20" x="2" y="2" rx="5" /><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z" /><line x1="17.5" x2="17.51" y1="6.5" y2="6.5" /></svg>
+                    @{d.instagram}
+                  </a>
+                )}
+              </div>
+            </div>
+          </div>
+        );
+      })()}
+
       {/* ======================= PASO 3: CONFIRMAR ======================= */}
       {servicio && horaSel != null && (
         <div className="aparecer fixed inset-0 z-50 flex items-end sm:items-center justify-center p-4 bg-zinc-950/55 backdrop-blur-md">
@@ -594,6 +663,34 @@ export default function BookingBarber() {
                 <input type="tel" inputMode="numeric" autoComplete="tel" placeholder="Ej: 5555-5555" required value={phone} onChange={e => setPhone(e.target.value)} className="vidrio-suave w-full text-white rounded-2xl p-4 text-base focus:border-red-600/80 focus:ring-2 focus:ring-red-900/20 outline-none transition-all placeholder:text-zinc-600/50" />
                 {phone && !telefonoValido && <p className="text-[11px] text-amber-400/90 ml-1">El número debe tener 8 dígitos.</p>}
               </div>
+
+              {/* Forma de pago */}
+              <fieldset className="space-y-2">
+                <legend className="text-xs font-bold text-zinc-500 uppercase tracking-wider ml-1 mb-2">¿Cómo vas a pagar?</legend>
+                <div className="grid grid-cols-2 gap-2">
+                  {([['efectivo', 'Efectivo', '💵'], ['transferencia', 'Transferencia', '📲']] as const).map(([id, txt, ico]) => (
+                    <button key={id} type="button" aria-pressed={pago === id} onClick={() => setPago(id)}
+                      className={`py-3 rounded-2xl text-sm font-bold border transition-all active:scale-95 ${pago === id ? 'tema-fijo bg-red-600 border-red-500 text-white shadow-lg shadow-red-600/25' : 'vidrio-suave text-zinc-300 hover:text-white'}`}>
+                      <span aria-hidden="true" className="mr-1.5">{ico}</span>{txt}
+                    </button>
+                  ))}
+                </div>
+                {pago === 'transferencia' && (
+                  <div className="entrar-zoom vidrio-suave rounded-2xl p-4 text-center">
+                    <img src={qrPagoImg} alt={`Código QR para transferir a ${PAGO_QR.titular} por ${PAGO_QR.banco}`} width={398} height={553} loading="lazy"
+                      className="mx-auto w-44 rounded-xl shadow-lg" />
+                    <p className="text-xs text-zinc-300 mt-3 leading-relaxed">
+                      Escanéalo con la app de tu banco: <b className="text-white">{PAGO_QR.titular}</b> · {PAGO_QR.banco}.
+                      Puedes pagar antes o al llegar; manda el comprobante por WhatsApp.
+                    </p>
+                    <a href="/qr-pago.png" download="QR-pago-Josue-Barber.png"
+                      className="vidrio-pildora inline-flex items-center gap-1.5 mt-3 px-4 py-2 rounded-full text-xs font-bold text-zinc-200 hover:text-white transition-colors">
+                      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className="w-3.5 h-3.5" aria-hidden="true"><path d="M12 3v12" /><path d="m7 10 5 5 5-5" /><path d="M5 21h14" /></svg>
+                      Guardar QR
+                    </a>
+                  </div>
+                )}
+              </fieldset>
               <div className="pt-2 flex gap-3">
                 <button type="button" onClick={cerrarModal} className="vidrio-suave flex-1 py-3.5 rounded-2xl font-bold text-sm text-zinc-300 hover:text-white transition-colors">Volver</button>
                 <button type="submit" disabled={submitting} className={`flex-[2] py-3.5 rounded-xl font-black tracking-wider uppercase text-sm transition-all active:scale-95 ${submitting ? 'bg-zinc-800 text-zinc-500 cursor-wait' : 'boton-brillo tema-fijo bg-gradient-to-r from-red-700 to-red-600 text-white shadow-lg shadow-red-600/30 hover:from-red-600 hover:to-red-500'}`}>
