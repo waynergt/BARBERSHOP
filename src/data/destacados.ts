@@ -1,8 +1,8 @@
 // =====================================================================
 //  CLIENTES DESTACADOS (galería de la página principal)
-//  Para agregar uno:
-//   1. Pon su foto en src/assets/destacados/ (de preferencia .webp, vertical 4:5)
-//   2. Impórtala abajo y agrégalo a la lista.
+//  Ahora el barbero los cambia desde el panel (Ajustes → Clientes destacados) y se guardan en
+//  Firebase (config/destacados). Esta lista solo se usa mientras no se haya guardado nada desde
+//  el panel; la primera vez que se guarde, estas fotos se copian allá.
 //  Si la lista está vacía, la sección no aparece.
 //  Importante: publica solo fotos de clientes que dieron permiso.
 // =====================================================================

@@ -74,8 +74,44 @@ export const aMinutos = (texto: string) => {
 /** Para mostrar al cliente: "8:00 PM" (sin el cero inicial) */
 export const aTextoBonito = (min: number) => aTexto(min).replace(/^0/, '');
 
-export const jornadaDelDia = (fecha: string) =>
-  diaDeSemana(fecha) === 0 ? JORNADA_DOMINGO : JORNADA_NORMAL;
+// ---------- Horarios especiales (Navidad, feriados...) ----------
+// Los pone el barbero desde el panel (Ajustes → Horarios especiales) y se guardan en config/negocio.
+// En esas fechas reemplazan al horario normal (también los domingos).
+export interface HorarioEspecial {
+  id: string;
+  nombre: string;    // ej. "Navidad" (lo ven los clientes)
+  desde: string;     // AAAA-MM-DD
+  hasta: string;     // AAAA-MM-DD (incluido)
+  abre: number;      // minutos desde medianoche (6:00 AM = 360)
+  cierra: number;    // minutos desde medianoche (medianoche = 1440)
+  almuerzo: boolean; // pausa de 1:00 a 2:00 PM
+}
+
+export const ALMUERZO = { inicio: 13 * 60, fin: 14 * 60 };
+
+let especiales: HorarioEspecial[] = [];
+
+/** La página y el panel lo llaman al leer config/negocio. */
+export const establecerHorariosEspeciales = (lista: HorarioEspecial[]) => { especiales = lista; };
+
+/** Horario especial que aplica en esa fecha (o undefined si es un día normal). */
+export const especialDelDia = (fecha: string, lista: HorarioEspecial[] = especiales) =>
+  lista.find(e => fecha >= e.desde && fecha <= e.hasta);
+
+export const bloquesDeEspecial = (e: HorarioEspecial): Bloque[] =>
+  e.almuerzo && e.abre < ALMUERZO.inicio && e.cierra > ALMUERZO.fin
+    ? [{ inicio: e.abre, fin: ALMUERZO.inicio }, { inicio: ALMUERZO.fin, fin: e.cierra }]
+    : [{ inicio: e.abre, fin: e.cierra }];
+
+export const jornadaDelDia = (fecha: string): Bloque[] => {
+  const e = especialDelDia(fecha);
+  if (e) return bloquesDeEspecial(e);
+  return diaDeSemana(fecha) === 0 ? JORNADA_DOMINGO : JORNADA_NORMAL;
+};
+
+/** "6:00 AM a medianoche" */
+export const textoHorario = (abre: number, cierra: number) =>
+  `${aTextoBonito(abre)} a ${cierra >= 24 * 60 ? 'medianoche' : aTextoBonito(cierra)}`;
 
 /**
  * Calcula las horas de inicio en las que cabe un servicio de `duracion` minutos,

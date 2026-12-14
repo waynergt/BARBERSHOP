@@ -150,6 +150,19 @@ await prueba("puede cancelar y liberar la hora", async () => {
 await prueba("puede bloquear un día (config/negocio)", async () => {
   await setDoc(doc(db, "config", "negocio"), { fechas: ["2030-02-01"], motivos: { "2030-02-01": "Vacaciones" } });
 });
+await prueba("puede poner un horario especial (config/negocio)", async () => {
+  await setDoc(doc(db, "config", "negocio"), {
+    especiales: [{ id: "nav", nombre: "Navidad", desde: "2030-12-20", hasta: "2030-12-31", abre: 360, cierra: 1440, almuerzo: true }],
+  }, { merge: true });
+});
+const FOTO = "data:image/jpeg;base64," + "A".repeat(40_000);
+await prueba("puede guardar la galería de destacados", async () => {
+  await setDoc(doc(db, "config", "destacados"), { lista: [{ id: "a", nombre: "Cliente", foto: FOTO }] });
+});
+await prueba("NO puede guardar más de 12 destacados", () => debeFallar(
+  setDoc(doc(db, "config", "destacados"), { lista: Array.from({ length: 13 }, (_, i) => ({ id: String(i), nombre: "X", foto: "data:image/jpeg;base64,AA" })) })));
+await prueba("NO puede meter otros campos en la galería", () => debeFallar(
+  setDoc(doc(db, "config", "destacados"), { lista: [], otro: true })));
 await prueba("puede agregar una cita a mano y un bloqueo", async () => {
   await reservar("2030-02-02", 600, 30, { origen: "panel", tipo: "cita" });
   await reservar("2030-02-02", 900, 120, { origen: "panel", tipo: "bloqueo", clienteNombre: "Cita médica" });
@@ -184,6 +197,18 @@ await prueba("puede leer los días libres", async () => {
   assert.deepEqual(s.data().fechas, ["2030-02-01"]);
 });
 await prueba("NO puede cambiar los días libres", () => debeFallar(setDoc(doc(db, "config", "negocio"), { fechas: [] })));
+await prueba("puede leer el horario especial", async () => {
+  const s = await getDoc(doc(db, "config", "negocio"));
+  assert.equal(s.data().especiales[0].abre, 360);
+});
+await prueba("NO puede cambiar el horario especial", () => debeFallar(
+  setDoc(doc(db, "config", "negocio"), { especiales: [] }, { merge: true })));
+await prueba("puede leer la galería de destacados", async () => {
+  const s = await getDoc(doc(db, "config", "destacados"));
+  assert.equal(s.data().lista[0].nombre, "Cliente");
+});
+await prueba("NO puede cambiar la galería de destacados", () => debeFallar(
+  setDoc(doc(db, "config", "destacados"), { lista: [] })));
 await prueba("NO puede reservar en un día libre", () => debeFallar(reservar("2030-02-01", 600, 30)));
 await prueba("NO puede reservar encima de un horario bloqueado", async () => {
   await assert.rejects(reservar("2030-02-02", 960, 30), /HORARIO_OCUPADO/);

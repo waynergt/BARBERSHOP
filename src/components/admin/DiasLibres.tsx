@@ -21,7 +21,7 @@ export default function DiasLibres({ citas, onCambio }: { citas: Cita[]; onCambi
   const citasActivasEn = (fecha: string) =>
     citas.filter(c => c.fecha === fecha && ['confirmada', 'pendiente'].includes(estadoDeCita(c)) && c.tipo !== 'bloqueo').length;
 
-  const guardar = async (nuevo: Dias, mensaje: string) => {
+  const guardar = async (nuevo: Omit<Dias, 'especiales'>, mensaje: string) => {
     setGuardando(true);
     try {
       await guardarDiasLibres(nuevo);

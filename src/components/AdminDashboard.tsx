@@ -9,6 +9,8 @@ import NumerosBloqueados from './admin/NumerosBloqueados';
 import NuevaCita from './admin/NuevaCita';
 import FondoBarberia from './FondoBarberia';
 import DiasLibres from './admin/DiasLibres';
+import HorariosEspeciales from './admin/HorariosEspeciales';
+import DestacadosAdmin from './admin/DestacadosAdmin';
 import Resumen from './admin/Resumen';
 import InstalarApp from './admin/InstalarApp';
 import { toast } from 'sonner';
@@ -594,6 +596,8 @@ export default function AdminDashboard({ onLogout }: { onLogout?: () => void }) 
             {pestana === 'ajustes' && (
               <div className="space-y-4 lg:space-y-0 lg:grid lg:grid-cols-2 lg:gap-5 lg:items-start">
                 <DiasLibres citas={citas} onCambio={() => setVersionDias(v => v + 1)} />
+                <HorariosEspeciales onCambio={() => setVersionDias(v => v + 1)} />
+                <DestacadosAdmin />
                 <NumerosBloqueados numeros={numerosBloqueados} onCambio={cargarBloqueados} />
                 <InstalarApp />
                 <section className="tarjeta-vidrio rounded-3xl p-5 flex items-center gap-4">

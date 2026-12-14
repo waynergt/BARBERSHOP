@@ -1,10 +1,11 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { crearCita, obtenerBloquesOcupados } from '../services/citas';
 import { toast } from 'sonner';
 import Logo3D from './Logo3D';
 import FondoBarberia from './FondoBarberia';
 import ClientesDestacados from './ClientesDestacados';
-import { DESTACADOS } from '../data/destacados';
+import type { Destacado } from '../data/destacados';
+import { obtenerDestacados } from '../services/destacados';
 import qrPagoImg from '../assets/pago/qr-banrural.webp';
 import { useTema, cambiarTema } from '../hooks/useTema';
 import EstadoBarberia from './EstadoBarberia';
@@ -17,7 +18,7 @@ import {
 } from '../data/servicios';
 import {
   fechaLocal, sumarDias, diaDeSemana, formatearFechaLarga, aTexto, aTextoBonito,
-  calcularHorasDisponibles, INICIO_RECARGO, type Bloque,
+  calcularHorasDisponibles, INICIO_RECARGO, especialDelDia, textoHorario, type Bloque,
 } from '../utils/horarios';
 
 const NUMERO_BARBERO = "50256927575";
@@ -88,11 +89,17 @@ export default function BookingBarber() {
   const [recarga, setRecarga] = useState(0);
   const [galeria, setGaleria] = useState<{ servicio: Servicio; idx: number } | null>(null);
   const [destacado, setDestacado] = useState<number | null>(null);
+  const [destacados, setDestacados] = useState<Destacado[] | null>(null);
+  const pedirDestacados = useCallback(() => { obtenerDestacados().then(r => setDestacados(r.lista)); }, []);
+  const DESTACADOS = destacados ?? [];
 
   const paso2Ref = useRef<HTMLDivElement>(null);
   const paso1Ref = useRef<HTMLDivElement>(null);
 
-  const { fechas: FECHAS_BLOQUEADAS, motivos } = useDiasLibres();
+  const { fechas: FECHAS_BLOQUEADAS, motivos, especiales } = useDiasLibres();
+  const especialHoy = especialDelDia(date, especiales);
+  // Horario especial que se ve en los días que se pueden reservar (para avisarlo en el pie)
+  const especialProximo = especiales.find(e => e.hasta >= hoy && e.desde <= sumarDias(hoy, DIAS_VISIBLES - 1));
   const isDiaBloqueado = FECHAS_BLOQUEADAS.includes(date);
 
   // Días que se muestran en la barra
@@ -382,7 +389,7 @@ export default function BookingBarber() {
             </section>
 
             {/* ======================= CLIENTES DESTACADOS ======================= */}
-            {!servicio && <ClientesDestacados onVer={verDestacado} />}
+            {!servicio && <ClientesDestacados lista={destacados} onVisible={pedirDestacados} onVer={verDestacado} />}
 
             {/* ======================= PASO 2: DÍA Y HORA ======================= */}
             {servicio && (
@@ -427,6 +434,12 @@ export default function BookingBarber() {
                 )}
 
                 <p className="text-sm text-zinc-300 font-semibold mb-3">{formatearFechaLarga(date)}</p>
+                {especialHoy && !isDiaBloqueado && (
+                  <p className="entrar-zoom vidrio-suave rounded-xl px-3 py-2 mb-3 text-xs text-zinc-300">
+                    <span className="font-bold text-amber-300">Horario especial · {especialHoy.nombre}:</span>{' '}
+                    {textoHorario(especialHoy.abre, especialHoy.cierra)}{especialHoy.almuerzo ? ' (almuerzo de 1:00 a 2:00 PM)' : ''}
+                  </p>
+                )}
 
                 {isDiaBloqueado ? (
                   <div className="entrar-zoom vidrio-suave p-6 rounded-2xl text-center">
@@ -514,6 +527,16 @@ export default function BookingBarber() {
 
         {/* PIE DE PÁGINA */}
         <p className="entrar text-xs text-zinc-500/80 mb-8 text-center leading-relaxed font-medium tracking-wide" style={{ '--i': 5 } as React.CSSProperties}>
+          {especialProximo && (
+            <span className="block mb-3 text-amber-300/90 font-semibold">
+              Horario especial {especialProximo.nombre}: {textoHorario(especialProximo.abre, especialProximo.cierra)}
+              <span className="block font-normal opacity-80">
+                {especialProximo.desde === especialProximo.hasta
+                  ? formatearFechaLarga(especialProximo.desde)
+                  : `Del ${formatearFechaLarga(especialProximo.desde).replace(/^\S+\s/, '')} al ${formatearFechaLarga(especialProximo.hasta).replace(/^\S+\s/, '')}`}
+              </span>
+            </span>
+          )}
           Horario de Almuerzo: 1:00 PM - 2:00 PM
           <br />
           <span className="opacity-70">Cerramos a medianoche (Domingos hasta las 5:30 PM).</span>

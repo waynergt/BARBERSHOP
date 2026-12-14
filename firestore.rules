@@ -7,7 +7,8 @@ rules_version = '2';
 //                     El público solo puede CREAR una cita válida.
 //  - agenda/{fecha} → horas ocupadas sin datos personales: lectura pública.
 //                     El público solo puede AGREGAR el bloque de su propia cita nueva.
-//  - config/negocio → días libres que pone el barbero: lectura pública, solo admin escribe.
+//  - config/negocio → días libres y horarios especiales: lectura pública, solo admin escribe.
+//  - config/destacados → galería de clientes destacados (fotos dentro): lectura pública, solo admin.
 //  - bloqueados/{tel} → números que el barbero bloqueó: no pueden reservar. Solo admin.
 //
 //  Las reservas de la web entran como 'pendiente' y su hora queda apartada solo un rato
@@ -115,6 +116,14 @@ service cloud.firestore {
     match /config/negocio {
       allow read: if true;
       allow write: if esAdmin();
+    }
+
+    match /config/destacados {
+      allow read: if true;
+      allow write: if esAdmin()
+        && request.resource.data.keys().hasOnly(['lista'])
+        && request.resource.data.lista is list
+        && request.resource.data.lista.size() <= 12;
     }
 
     match /bloqueados/{tel} {
